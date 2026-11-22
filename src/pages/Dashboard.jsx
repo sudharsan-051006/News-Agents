@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
   Bookmark,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { neonSql } from "../neonClient";
+import { getTrends } from "../api/fictionApi";
 import CategoriesPanel from "./CategoriesPanel";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
@@ -151,36 +153,47 @@ function isGenericPlaceholder(url) {
   );
 }
 
-// "Trending Stories": Powered independently by Neon Serverless PostgreSQL.
+// "Trending Stories": Fetched securely via backend API with direct Neon fallback.
 async function loadTrends() {
-  if (!neonSql) {
-    console.warn("Neon SQL client not initialized. Check VITE_NEON_DATABASE_URL in .env");
-    return [];
+  let rows = [];
+
+  try {
+    const apiRes = await getTrends(60);
+    if (apiRes && Array.isArray(apiRes.trends)) {
+      rows = apiRes.trends;
+    }
+  } catch (apiErr) {
+    console.debug("Backend trends API unavailable, falling back to direct connection:", apiErr);
+    if (neonSql) {
+      try {
+        rows = await neonSql`
+          SELECT 
+            t.id,
+            t.topic_name,
+            t.scope,
+            t.pillar,
+            t.why_trending,
+            t.keywords,
+            t.article_count,
+            t.trend_type,
+            t.velocity_score,
+            t.summary,
+            t.image_url as topic_image,
+            t.reference_articles,
+            t.created_at
+          FROM topic_snapshots t
+          WHERE jsonb_array_length(CASE WHEN jsonb_typeof(t.reference_articles::jsonb) = 'array' THEN t.reference_articles::jsonb ELSE '[]'::jsonb END) > 0
+          ORDER BY t.created_at DESC, t.velocity_score DESC
+          LIMIT 60;
+        `;
+      } catch (dbErr) {
+        console.error("Direct Neon SQL query error:", dbErr);
+      }
+    }
   }
 
   try {
-    const rows = await neonSql`
-      SELECT 
-        t.id,
-        t.topic_name,
-        t.scope,
-        t.pillar,
-        t.why_trending,
-        t.keywords,
-        t.article_count,
-        t.trend_type,
-        t.velocity_score,
-        t.summary,
-        t.image_url as topic_image,
-        t.reference_articles,
-        t.created_at
-      FROM topic_snapshots t
-      WHERE jsonb_array_length(CASE WHEN jsonb_typeof(t.reference_articles::jsonb) = 'array' THEN t.reference_articles::jsonb ELSE '[]'::jsonb END) > 0
-      ORDER BY t.created_at DESC, t.velocity_score DESC
-      LIMIT 60;
-    `;
-
-    return (rows || [])
+    const mapped = (rows || [])
       .map((trend) => {
         // High-precision references: directly from the AI-validated topic snapshot
         const rawRefs = Array.isArray(trend.reference_articles) ? trend.reference_articles : [];
@@ -234,6 +247,50 @@ async function loadTrends() {
         };
       })
       .filter((trend) => trend.references && trend.references.length > 0);
+
+    // Deduplicate trending stories to prevent duplicate cards with identical photos or overlapping headlines
+    const deduplicated = [];
+    for (const item of mapped) {
+      const isDuplicate = deduplicated.some((existing) => {
+        // 1. Same exact non-fallback photo
+        if (
+          item.image &&
+          existing.image &&
+          item.image === existing.image &&
+          !Object.values(PILLAR_DEFAULT_IMAGES).includes(item.image)
+        ) {
+          return true;
+        }
+        // 2. Significant title keyword overlap (e.g. "India Air Quality Crisis" vs "India's Air Quality Remains Poor...")
+        const t1Words = new Set(
+          item.title
+            .toLowerCase()
+            .replace(/[^a-z0-9 ]/g, "")
+            .split(/\s+/)
+            .filter((w) => w.length > 3 && !["india", "with", "after", "amid", "remains", "poor"].includes(w))
+        );
+        const t2Words = new Set(
+          existing.title
+            .toLowerCase()
+            .replace(/[^a-z0-9 ]/g, "")
+            .split(/\s+/)
+            .filter((w) => w.length > 3 && !["india", "with", "after", "amid", "remains", "poor"].includes(w))
+        );
+        if (t1Words.size > 0 && t2Words.size > 0) {
+          let common = 0;
+          for (const w of t1Words) {
+            if (t2Words.has(w)) common++;
+          }
+          const overlap = common / Math.min(t1Words.size, t2Words.size);
+          if (overlap >= 0.5) return true;
+        }
+        return false;
+      });
+      if (!isDuplicate) {
+        deduplicated.push(item);
+      }
+    }
+    return deduplicated;
   } catch (error) {
     console.error("Failed to load trending stories from Neon DB:", error);
     return [];
@@ -952,6 +1009,14 @@ export default function Dashboard() {
                 <span>{label}</span>
               </button>
             ))}
+            <Link to="/fiction" className="nav-link" title="News-to-Fiction Engine">
+              <Sparkles size={16} strokeWidth={1.8} />
+              <span>Fiction</span>
+            </Link>
+            <Link to="/fiction/evaluation" className="nav-link" title="QA & Evaluation Framework">
+              <Activity size={16} strokeWidth={1.8} />
+              <span>Evaluation</span>
+            </Link>
           </nav>
           <div className="nav-spacer" />
           <button type="button" className="nav-add-button" onClick={openAddMedia}>
