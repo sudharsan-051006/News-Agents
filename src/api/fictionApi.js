@@ -55,6 +55,12 @@ export async function getTrends(limit = 60) {
   return request(`/trends?limit=${limit}`);
 }
 
+export async function refreshTrends() {
+  return request("/trends/refresh", {
+    method: "POST",
+  });
+}
+
 // =====================================================================
 // Events
 // =====================================================================

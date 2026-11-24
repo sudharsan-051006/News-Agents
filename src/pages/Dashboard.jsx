@@ -25,10 +25,11 @@ import {
   Trophy,
   X,
   Zap,
+  RefreshCw,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { neonSql } from "../neonClient";
-import { getTrends } from "../api/fictionApi";
+import { getTrends, refreshTrends } from "../api/fictionApi";
 import CategoriesPanel from "./CategoriesPanel";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
@@ -235,6 +236,7 @@ async function loadTrends() {
           whyTrending: trend.why_trending || "",
           source: publisher,
           author,
+          publishedAt: primaryRef?.published_at || trend.created_at || "",
           time: formatTime(primaryRef?.published_at || trend.created_at),
           image: imageUrl,
           summary: trend.summary || `${trend.article_count || 1} articles tracked · Velocity ${Number(trend.velocity_score || 1).toFixed(1)}x`,
@@ -477,6 +479,7 @@ export default function Dashboard() {
   const [publicStoriesData, setPublicStoriesData] = useState([]);
   const [trendsData, setTrendsData] = useState([]);
   const [loadingStories, setLoadingStories] = useState(true);
+  const [refreshingNews, setRefreshingNews] = useState(false);
   const [feedMessage, setFeedMessage] = useState("Loading your personalized news...");
   const [userEmail, setUserEmail] = useState("");
   const [showAddMedia, setShowAddMedia] = useState(false);
@@ -721,6 +724,22 @@ export default function Dashboard() {
 
   useEffect(() => { loadDashboardData(); }, [loadDashboardData]);
 
+  const handleRefreshTrends = async () => {
+    try {
+      setRefreshingNews(true);
+      await refreshTrends();
+      // Allow background RSS polling to complete, then reload feed
+      setTimeout(async () => {
+        await loadDashboardData();
+        setRefreshingNews(false);
+      }, 3500);
+    } catch (err) {
+      console.warn("Live trends refresh warning:", err);
+      await loadDashboardData();
+      setRefreshingNews(false);
+    }
+  };
+
   // Load journals (all RSS sources) from the database when the Journals view opens.
   useEffect(() => {
     if (categoryView !== "journals") return undefined;
@@ -798,7 +817,19 @@ export default function Dashboard() {
     else result = [...storiesData];
 
     if (activeTab === "Trending Stories") {
-      result.sort((a, b) => (b.newsScore || 0) - (a.newsScore || 0));
+      result.sort((a, b) => {
+        const timeA = toTime(a.publishedAt);
+        const timeB = toTime(b.publishedAt);
+        // Prioritize recency: if one story is from a newer time window (>= 2h diff), newer wins
+        if (timeA && timeB && Math.abs(timeB - timeA) >= 2 * 3600 * 1000) {
+          return timeB - timeA;
+        }
+        // Within the same time window, rank by velocity score
+        return (b.newsScore || 0) - (a.newsScore || 0);
+      });
+    } else {
+      // Stories for You & Your Stories: strict chronological recency
+      result.sort((a, b) => toTime(b.publishedAt) - toTime(a.publishedAt));
     }
     if (activeTopic !== "All Topics") {
       result = result.filter(
@@ -1075,7 +1106,7 @@ export default function Dashboard() {
           {categoryView === "feed" ? (
             <>
               <nav className="feed-tabs" aria-label="News feed views">
-                {["Your Stories", "Trending Stories", "Stories for You"].map((tab) => (
+                {["Trending Stories", "Stories for You", "Your Stories"].map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -1087,6 +1118,17 @@ export default function Dashboard() {
                     {tab}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="feed-tab refresh-news-action"
+                  title="Pull live RSS feeds and refresh latest trends"
+                  onClick={handleRefreshTrends}
+                  disabled={refreshingNews}
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", cursor: "pointer" }}
+                >
+                  <RefreshCw size={13} className={refreshingNews ? "animate-spin" : ""} />
+                  <span>{refreshingNews ? "Fetching..." : "Refresh News"}</span>
+                </button>
               </nav>
               <div className={`subbar-chips-wrapper${canScrollChipsLeft ? " can-scroll-left" : ""}${canScrollChipsRight ? " can-scroll-right" : ""}`}>
                 {canScrollChipsLeft && (
