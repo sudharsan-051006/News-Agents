@@ -458,7 +458,7 @@ function StoryCard({ story, onOpen, saved, onToggleSave }) {
 }
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState("Your Stories");
+  const [activeTab, setActiveTab] = useState("Trending Stories");
   const [categoryView, setCategoryView] = useState("feed");
   const [activeTopic, setActiveTopic] = useState("All Topics");
   const [search, setSearch] = useState("");
