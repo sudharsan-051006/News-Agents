@@ -25,11 +25,10 @@ import {
   Trophy,
   X,
   Zap,
-  RefreshCw,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { neonSql } from "../neonClient";
-import { getTrends, refreshTrends } from "../api/trendsApi";
+import { getTrends } from "../api/trendsApi";
 import CategoriesPanel from "./CategoriesPanel";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
@@ -479,7 +478,6 @@ export default function Dashboard() {
   const [publicStoriesData, setPublicStoriesData] = useState([]);
   const [trendsData, setTrendsData] = useState([]);
   const [loadingStories, setLoadingStories] = useState(true);
-  const [refreshingNews, setRefreshingNews] = useState(false);
   const [feedMessage, setFeedMessage] = useState("Loading your personalized news...");
   const [userEmail, setUserEmail] = useState("");
   const [showAddMedia, setShowAddMedia] = useState(false);
@@ -723,22 +721,6 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => { loadDashboardData(); }, [loadDashboardData]);
-
-  const handleRefreshTrends = async () => {
-    try {
-      setRefreshingNews(true);
-      await refreshTrends();
-      // Allow background RSS polling to complete, then reload feed
-      setTimeout(async () => {
-        await loadDashboardData();
-        setRefreshingNews(false);
-      }, 3500);
-    } catch (err) {
-      console.warn("Live trends refresh warning:", err);
-      await loadDashboardData();
-      setRefreshingNews(false);
-    }
-  };
 
   // Load journals (all RSS sources) from the database when the Journals view opens.
   useEffect(() => {
@@ -1110,17 +1092,6 @@ export default function Dashboard() {
                     {tab}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  className="feed-tab refresh-news-action"
-                  title="Pull live RSS feeds and refresh latest trends"
-                  onClick={handleRefreshTrends}
-                  disabled={refreshingNews}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", cursor: "pointer" }}
-                >
-                  <RefreshCw size={13} className={refreshingNews ? "animate-spin" : ""} />
-                  <span>{refreshingNews ? "Fetching..." : "Refresh News"}</span>
-                </button>
               </nav>
               <div className={`subbar-chips-wrapper${canScrollChipsLeft ? " can-scroll-left" : ""}${canScrollChipsRight ? " can-scroll-right" : ""}`}>
                 {canScrollChipsLeft && (
