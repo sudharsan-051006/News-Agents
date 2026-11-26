@@ -15,6 +15,8 @@
   border-bottom: 1px solid var(--line);
 }
 .app-header-inner {
+  position: relative;
+  z-index: 20;
   display: flex; align-items: center; gap: 14px;
   height: 68px; padding: 0 32px;
 }
@@ -76,7 +78,7 @@
 }
 
 /* Account dropdown */
-.account-menu { position: relative; }
+.account-menu { position: relative; z-index: 50; }
 .account-trigger {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px;
   border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--muted);
@@ -88,9 +90,10 @@
 .account-trigger svg.flip { transform: rotate(180deg); }
 .account-popover {
   position: absolute; top: calc(100% + 12px); right: 0; width: 270px; padding: 8px;
-  border: 1px solid var(--line-2); border-radius: 18px; background: var(--panel-2);
+  border: 1px solid var(--line-2); border-radius: 18px; background: #141416;
   box-shadow: 0 30px 60px -20px rgba(0,0,0,.9);
   animation: account-in .18s cubic-bezier(.2,.8,.2,1);
+  z-index: 100;
 }
 @keyframes account-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
 .account-head { display: flex; align-items: center; gap: 11px; padding: 10px; min-width: 0; }
@@ -118,6 +121,7 @@
 .app-subbar {
   display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 8px 32px;
   border-top: 1px solid var(--line); flex-wrap: nowrap; overflow: hidden; position: relative;
+  z-index: 1;
 }
 .app-subbar::-webkit-scrollbar { display: none; }
 .app-subbar .feed-tabs { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
