@@ -85,12 +85,20 @@ function formatTime(value) {
   if (!value) return "Recently";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Recently";
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  const diffMs = Date.now() - date.getTime();
+  if (diffMs < 0 && diffMs > -60000) return "Just now";
+  const minutes = Math.max(0, Math.floor(diffMs / 60000));
+  if (minutes < 1) return "Just now";
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
   const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  if (days === 1) return "1 day ago";
+  if (days < 60) return `${days} days ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? "" : "s"} ago`;
+  const years = Math.floor(days / 365);
+  return `${years} year${years === 1 ? "" : "s"} ago`;
 }
 
 function mapArticle(row, index, idPrefix = "") {
@@ -100,14 +108,16 @@ function mapArticle(row, index, idPrefix = "") {
   } catch {
     // Keep the fallback author when a source value is not a URL.
   }
+  const publishedAt = row.published_at || row.created_at || "";
   return {
     id: row.id != null ? (idPrefix ? `${idPrefix}${row.id}` : row.id) : `${idPrefix}${row.link || row.ai_headline || "article"}-${index}`,
-    publishedAt: row.published_at || row.created_at || "",
+    publishedAt,
+    published_at: publishedAt,
     title: row.ai_headline || row.original_title || "Untitled story",
     category: row.category || "General",
     source: row.source || "News source",
     author,
-    time: formatTime(row.published_at || row.created_at),
+    time: formatTime(publishedAt),
     image: row.image_url || "",
     summary: row.ai_summary || "",
     link: row.link || "",
@@ -227,6 +237,7 @@ async function loadTrends() {
           : (!isGenericPlaceholder(primaryRef?.image_url) ? primaryRef.image_url : null);
         const imageUrl = candidateImg || PILLAR_DEFAULT_IMAGES[category] || PILLAR_DEFAULT_IMAGES["General News"];
 
+        const pubDate = primaryRef?.published_at || trend.created_at || "";
         return {
           id: `neon-trend-${trend.id}`,
           title: trend.topic_name || primaryRef?.title || "Untitled trend",
@@ -235,8 +246,9 @@ async function loadTrends() {
           whyTrending: trend.why_trending || "",
           source: publisher,
           author,
-          publishedAt: primaryRef?.published_at || trend.created_at || "",
-          time: formatTime(primaryRef?.published_at || trend.created_at),
+          publishedAt: pubDate,
+          published_at: pubDate,
+          time: formatTime(pubDate),
           image: imageUrl,
           summary: trend.summary || `${trend.article_count || 1} articles tracked · Velocity ${Number(trend.velocity_score || 1).toFixed(1)}x`,
           link: primaryRef?.url || "",
@@ -451,7 +463,7 @@ function StoryCard({ story, onOpen, saved, onToggleSave }) {
         <div className="story-byline">
           <span>{story.author}</span>
           <span className="meta-dot">·</span>
-          <span>{story.time}</span>
+          <span title={story.publishedAt ? new Date(story.publishedAt).toLocaleString() : ""}>{story.time}</span>
         </div>
       </div>
     </article>
@@ -582,10 +594,17 @@ export default function Dashboard() {
         .order("created_at", { ascending: false });
       if (error) throw error;
       setSavedStories(
-        (data || []).map((row) => ({
-          ...row.story_data,
-          id: row.story_id,
-        }))
+        (data || []).map((row) => {
+          const sd = row.story_data || {};
+          const pubDate = sd.publishedAt || sd.published_at || row.created_at;
+          return {
+            ...sd,
+            id: row.story_id,
+            publishedAt: pubDate,
+            published_at: pubDate,
+            time: formatTime(pubDate),
+          };
+        })
       );
     } catch (error) {
       console.error("Failed to load saved stories:", error);
@@ -614,10 +633,18 @@ export default function Dashboard() {
         }
         setSavedMessage("");
         // Optimistic UI update so the bookmark responds instantly.
+        const pubDate = story.publishedAt || story.published_at || new Date().toISOString();
+        const updatedStory = {
+          ...story,
+          id: storyId,
+          publishedAt: pubDate,
+          published_at: pubDate,
+          time: formatTime(pubDate),
+        };
         setSavedStories((current) =>
           isSaved
             ? current.filter((item) => String(item.id) !== storyId)
-            : [{ ...story, id: storyId }, ...current]
+            : [updatedStory, ...current]
         );
         if (isSaved) {
           const { error } = await supabase
@@ -630,7 +657,7 @@ export default function Dashboard() {
           const { error } = await supabase
             .from("saved_stories")
             .upsert(
-              { user_id: user.id, story_id: storyId, story_data: story },
+              { user_id: user.id, story_id: storyId, story_data: updatedStory },
               { onConflict: "user_id,story_id" }
             );
           if (error) throw error;
@@ -1426,7 +1453,13 @@ export default function Dashboard() {
           <div className="reader-body">
             <span className="eyebrow">{selectedStory.category}</span>
             <h2 id="reader-title">{selectedStory.title}</h2>
-            <div className="reader-byline">{selectedStory.author} <span>·</span> {selectedStory.time}</div>
+            <div className="reader-byline">{selectedStory.author} <span>·</span> <span title={selectedStory.publishedAt ? new Date(selectedStory.publishedAt).toLocaleString() : ""}>{selectedStory.time}</span></div>
+            
+            {selectedStory.whyTrending && (
+              <div style={{ margin: "14px 0", padding: "12px 14px", borderRadius: "8px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", fontSize: "14px", lineHeight: "1.5" }}>
+                <strong>⚡ Why It's Trending Today:</strong> {selectedStory.whyTrending}
+              </div>
+            )}
 
             <p>{selectedStory.summary}</p>
 
