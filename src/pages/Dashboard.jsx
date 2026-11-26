@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { neonSql } from "../neonClient";
-import { getTrends, refreshTrends } from "../api/fictionApi";
+import { getTrends, refreshTrends } from "../api/trendsApi";
 import CategoriesPanel from "./CategoriesPanel";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
@@ -1040,14 +1040,6 @@ export default function Dashboard() {
                 <span>{label}</span>
               </button>
             ))}
-            <Link to="/fiction" className="nav-link" title="News-to-Fiction Engine">
-              <Sparkles size={16} strokeWidth={1.8} />
-              <span>Fiction</span>
-            </Link>
-            <Link to="/fiction/evaluation" className="nav-link" title="QA & Evaluation Framework">
-              <Activity size={16} strokeWidth={1.8} />
-              <span>Evaluation</span>
-            </Link>
           </nav>
           <div className="nav-spacer" />
           <button type="button" className="nav-add-button" onClick={openAddMedia}>
