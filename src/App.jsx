@@ -5,6 +5,8 @@ import Preferences from "./pages/Preferences";
 import ProtectedRoute from "./components/ProtectedRoute";
 import UpdatePassword from "./pages/UpdatePassword";
 import Dashboard from "./pages/Dashboard";
+import TrendingAgentsPage from "./pages/TrendingAgentsPage";
+import BroadcastPage from "./pages/BroadcastPage";
 
 function App() {
   return (
@@ -14,6 +16,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/updatepassword" element={<UpdatePassword />} />
+        <Route path="/how-trending-works" element={<TrendingAgentsPage />} />
+        <Route path="/trending-agents" element={<Navigate to="/how-trending-works" replace />} />
 
         <Route
           path="/dashboard"
@@ -23,6 +27,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/broadcast"
+          element={
+            <ProtectedRoute>
+              <BroadcastPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/live" element={<Navigate to="/broadcast" replace />} />
 
         <Route
           path="/preferences"

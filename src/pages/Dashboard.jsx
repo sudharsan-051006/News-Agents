@@ -23,6 +23,8 @@ import {
   Sparkles,
   TrendingUp,
   Trophy,
+  Tv,
+  Radio,
   X,
   Zap,
 } from "lucide-react";
@@ -30,8 +32,12 @@ import { supabase } from "../supabaseClient";
 import { neonSql } from "../neonClient";
 import { getTrends } from "../api/trendsApi";
 import CategoriesPanel from "./CategoriesPanel";
+import Footer from "../components/Footer";
+import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
+import BroadcastCenter from "../components/BroadcastCenter";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
+import "../styles/BroadcastCenter.css";
 import "../styles/Pagination.css";
 
 // Number of story cards shown per page below the carousel.
@@ -1007,6 +1013,7 @@ export default function Dashboard() {
   }
 
   const topbarLabels = {
+    broadcast: "Live Broadcast Channel",
     public: "Public Categories",
     manage: "Manage Categories",
     journals: "Journals",
@@ -1016,6 +1023,7 @@ export default function Dashboard() {
   const initial = (userEmail?.[0] || "R").toUpperCase();
   const navItems = [
     { key: "feed", label: "Dashboard", icon: LayoutDashboard },
+    { key: "broadcast", label: "Live Broadcast", icon: Tv, isLive: true },
     { key: "journals", label: "Journals", icon: BookOpen },
     { key: "public", label: "Public", icon: Globe2 },
     { key: "manage", label: "Manage", icon: FolderCog },
@@ -1037,7 +1045,7 @@ export default function Dashboard() {
             </span>
           </button>
           <nav className="nav-links" aria-label="Main navigation">
-            {navItems.map(({ key, label, icon: Icon }) => (
+            {navItems.map(({ key, label, icon: Icon, isLive }) => (
               <button
                 key={key}
                 type="button"
@@ -1047,6 +1055,7 @@ export default function Dashboard() {
               >
                 <Icon size={16} strokeWidth={1.8} />
                 <span>{label}</span>
+                {isLive && <span className="nav-live-dot" />}
               </button>
             ))}
           </nav>
@@ -1091,6 +1100,9 @@ export default function Dashboard() {
                 <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("saved"); setAccountOpen(false); }}>
                   <Bookmark size={16} /> Saved Newsletters{savedStories.length ? ` (${savedStories.length})` : ""}
                 </button>
+                <Link to="/how-trending-works" className="account-item" role="menuitem" onClick={() => setAccountOpen(false)}>
+                  <Sparkles size={16} /> How Trending Works
+                </Link>
                 <button type="button" role="menuitem" className="account-item" onClick={openChangePassword}>
                   <LockKeyhole size={16} /> Change Password
                 </button>
@@ -1272,11 +1284,27 @@ export default function Dashboard() {
               )}
             </section>
           </div>
+        ) : categoryView === "broadcast" ? (
+          <BroadcastCenter />
         ) : categoryView !== "feed" ? (
           <CategoriesPanel mode={categoryView} onBack={() => setCategoryView("feed")} onCategorySelect={() => { setCategoryView("feed"); loadDashboardData(); }} onVisibilityChange={loadDashboardData} />
         ) : (
           <div className="dashboard-content">
             <section className="feed-column">
+              <div className="live-broadcast-banner" onClick={() => setCategoryView("broadcast")}>
+                <div className="live-banner-left">
+                  <span className="live-pulse-badge">
+                    <span className="pulse-dot"></span> LIVE ON AIR
+                  </span>
+                  <div className="live-banner-meta">
+                    <span className="live-banner-title">Elinity Live Broadcast • Top 25 Daily & Trending Bulletins</span>
+                    <span className="live-banner-subtitle">Click to tune in to our dedicated Live Channel theater with interactive chapters</span>
+                  </div>
+                </div>
+                <button type="button" className="live-banner-cta" onClick={() => setCategoryView("broadcast")}>
+                  <Tv size={15} /> <span>Watch Live Channel</span>
+                </button>
+              </div>
               <div className="mobile-greeting"><span className="eyebrow">YOUR DAILY BRIEFING</span><h1>Stories worth your time.</h1></div>
               {featuredStories.length ? (
                 <div
@@ -1350,10 +1378,13 @@ export default function Dashboard() {
                 {stories.slice(0, 4).map((story) => <button type="button" className="latest-story" key={story.id} onClick={() => setSelectedStory(story)}>{story.image ? <img src={story.image} alt="" loading="lazy" /> : <span className="latest-image-placeholder"><ImageIcon size={18} /></span>}<span className="latest-copy"><strong>{story.title}</strong><span>{story.category} · {story.time}</span></span></button>)}
               </section>
               <section className="sources-widget"><div className="sources-widget-icon"><Newspaper size={18} /></div><div><strong>Your sources</strong><p>{feeds.length ? `${feeds.length} RSS sources selected` : "Choose sources in Public Categories"}</p></div><button type="button" className="icon-button" onClick={() => setCategoryView("public")} aria-label="Choose news sources"><ChevronRight size={18} /></button></section>
-              <div className="rightbar-footer">Made for curious minds <span>·</span> Elinity</div>
+              <div className="rightbar-footer">
+                Made for curious minds <span>·</span> <Link to="/how-trending-works" style={{ color: "var(--accent, #e11d2e)", textDecoration: "none", fontWeight: 600 }}>How Trending Works ↗</Link> <span>·</span> Elinity
+              </div>
             </aside>
           </div>
         )}
+        {categoryView === "feed" && <Footer />}
       </main>
       {/* ---------- Mobile bottom dock ---------- */}
       <nav className="bottom-dock" aria-label="Quick navigation">
