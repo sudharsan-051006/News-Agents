@@ -18,6 +18,7 @@ import {
   LogOut,
   MapPin,
   Newspaper,
+  Play,
   Plus,
   Search,
   Sparkles,
