@@ -166,15 +166,60 @@ function formatTime(seconds) {
 }
 
 export default function NewsBulletinPlayer() {
+  const [videosCatalog, setVideosCatalog] = useState(SUPABASE_VIDEOS);
   const [activeVideoKey, setActiveVideoKey] = useState("top25_latest");
   const [activeCategory, setActiveCategory] = useState("all");
   const [timeline, setTimeline] = useState([]);
   const [loadingTimeline, setLoadingTimeline] = useState(false);
+  const [isSyncingManifest, setIsSyncingManifest] = useState(false);
   const [currentPlayTime, setCurrentPlayTime] = useState(0);
   const [activeChapterIndex, setActiveChapterIndex] = useState(null);
   const videoRef = useRef(null);
 
-  const currentBulletin = SUPABASE_VIDEOS[activeVideoKey] || SUPABASE_VIDEOS.top25_latest;
+  // Dynamically load the live broadcast_manifest.json from Supabase Storage CDN
+  useEffect(() => {
+    let isMounted = true;
+    setIsSyncingManifest(true);
+    const manifestUrl = `${CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
+
+    fetch(manifestUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((manifest) => {
+        if (isMounted && manifest?.editions && Array.isArray(manifest.editions)) {
+          const remoteCatalog = {};
+          manifest.editions.forEach((ed) => {
+            const existing = SUPABASE_VIDEOS[ed.id];
+            remoteCatalog[ed.id] = {
+              ...(existing || {}),
+              ...ed,
+              fallbackChapters: existing?.fallbackChapters || [],
+            };
+          });
+          setVideosCatalog((prev) => ({
+            ...prev,
+            ...remoteCatalog,
+          }));
+        }
+      })
+      .catch((err) => {
+        console.warn("Using verified embedded broadcast catalog:", err);
+      })
+      .finally(() => {
+        if (isMounted) setIsSyncingManifest(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const currentBulletin =
+    videosCatalog[activeVideoKey] ||
+    Object.values(videosCatalog)[0] ||
+    SUPABASE_VIDEOS.top25_latest;
 
   // Load timeline chapters for the selected video
   useEffect(() => {
@@ -246,11 +291,15 @@ export default function NewsBulletinPlayer() {
     }
   };
 
-  const allVideoList = Object.values(SUPABASE_VIDEOS);
+  const allVideoList = Object.values(videosCatalog);
   const filteredVideos =
     activeCategory === "all"
       ? allVideoList
-      : allVideoList.filter((v) => v.categoryKey === activeCategory);
+      : allVideoList.filter(
+          (v) =>
+            v.categoryKey === activeCategory ||
+            (activeCategory === "spotlight" && (v.categoryKey === "spotlight" || v.categoryKey === "shorts"))
+        );
 
   const storiesOnly = timeline.filter((item) => item.segment && !item.segment.includes("OUTRO"));
 
