@@ -912,3 +912,254 @@
     order: 99; /* always last = far right */
   }
 }
+
+/* ==========================================================================
+   HOMEPAGE YOUTUBE-STYLE BROADCAST SHELF
+   ========================================================================== */
+
+.dashboard-broadcast-shelf {
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 22px 24px;
+  margin: 32px 0 28px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.shelf-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.shelf-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shelf-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ff4d4d;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.shelf-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e50914;
+  animation: shelf-dot-pulse 1.4s infinite ease-in-out;
+}
+
+@keyframes shelf-dot-pulse {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.8; }
+}
+
+.shelf-main-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.shelf-view-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.shelf-view-all-btn:hover {
+  background: #e50914;
+  border-color: #e50914;
+  color: #ffffff;
+}
+
+.shelf-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.shelf-video-card {
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.2s ease;
+  background: transparent;
+}
+
+.shelf-video-card:hover {
+  transform: translateY(-4px);
+}
+
+.shelf-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1c1c1c;
+}
+
+.shelf-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.shelf-video-card:hover .shelf-thumb-img {
+  transform: scale(1.05);
+}
+
+.shelf-badge-latest {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #e50914;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2.5px 7px;
+  border-radius: 4px;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(229, 9, 20, 0.4);
+}
+
+.shelf-badge-trend {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #ff7700;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2.5px 7px;
+  border-radius: 4px;
+  z-index: 2;
+}
+
+.shelf-badge-short {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #8b3dff;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2.5px 7px;
+  border-radius: 4px;
+  z-index: 2;
+}
+
+.shelf-duration-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  z-index: 2;
+}
+
+.shelf-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 3;
+}
+
+.shelf-video-card:hover .shelf-play-overlay {
+  opacity: 1;
+}
+
+.shelf-card-info {
+  display: flex;
+  gap: 10px;
+  padding: 10px 2px 4px;
+}
+
+.shelf-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e50914;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.shelf-meta-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shelf-video-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 3px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.shelf-channel-name {
+  font-size: 12px;
+  color: #aaaaaa;
+  margin-bottom: 1px;
+}
+
+.shelf-time-stat {
+  font-size: 11.5px;
+  color: #777777;
+}
+
+@media (max-width: 768px) {
+  .dashboard-broadcast-shelf {
+    padding: 16px;
+    margin: 24px 0;
+  }
+  .shelf-video-grid {
+    grid-template-columns: 1fr;
+  }
+}

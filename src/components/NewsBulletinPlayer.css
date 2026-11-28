@@ -1,627 +1,510 @@
-/* =========================================================
-   ELINITY BROADCAST VIDEO PLAYER & EDITORIAL BREAKDOWN
-   Strict Elinity Architectural Design: Black, Red & White
-   No Blue Boxes • High Legibility • Interactive Cinema Hub
-   ========================================================= */
+/* ==========================================================================
+   YOUTUBE-STYLE BROADCAST CENTER & VIDEO HOMEPAGE
+   ========================================================================== */
 
-.elinity-video-container {
+.yt-broadcast-container {
   width: 100%;
-  background: #0a0a0a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #ffffff;
-  margin-bottom: 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 20px 48px;
+  color: #f1f1f1;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  box-sizing: border-box;
 }
 
-/* ---------- Header Bar ---------- */
-.elinity-video-header {
+/* ==========================================================================
+   1. CHANNEL HEADER & YOUTUBE FILTER CHIP BAR
+   ========================================================================== */
+
+.yt-header-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 24px;
+}
+
+.yt-channel-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 24px;
-  background: #000000;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  flex-wrap: wrap;
+  padding: 12px 0 4px;
+}
+
+.yt-channel-meta-left {
+  display: flex;
+  align-items: center;
   gap: 16px;
 }
 
-.elinity-video-title-area {
+.yt-channel-avatar-main {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1f1f1f 0%, #111111 100%);
+  border: 2px solid #e50914;
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
+  box-shadow: 0 0 16px rgba(229, 9, 20, 0.25);
+  flex-shrink: 0;
 }
 
-.elinity-live-pill {
+.yt-avatar-bars {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3.5px;
+  width: 20px;
+  height: 20px;
+}
+
+.yt-avatar-bars span {
+  display: block;
+  width: 100%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #e50914;
+}
+
+.yt-channel-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yt-channel-name-header {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.yt-verified-badge {
+  color: #3ea6ff;
+  flex-shrink: 0;
+}
+
+.yt-live-pulse-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #d41414;
-  color: #ffffff;
+  background: rgba(229, 9, 20, 0.15);
+  border: 1px solid rgba(229, 9, 20, 0.4);
+  color: #ff4d4d;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 5px 10px;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
   border-radius: 4px;
-  text-transform: uppercase;
 }
 
-.elinity-pulse-dot {
+.yt-live-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ffffff;
-  animation: elinityPulse 1.4s infinite;
+  background: #e50914;
+  animation: yt-pulse 1.4s infinite ease-in-out;
 }
 
-@keyframes elinityPulse {
+@keyframes yt-pulse {
   0% { transform: scale(0.9); opacity: 0.8; }
   50% { transform: scale(1.3); opacity: 1; }
   100% { transform: scale(0.9); opacity: 0.8; }
 }
 
-.elinity-title-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.elinity-video-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: #ffffff;
-  margin: 0;
-  letter-spacing: -0.01em;
-}
-
-.elinity-video-subtitle {
-  font-size: 12px;
-  color: #888888;
-  margin: 0;
-}
-
-/* ---------- Controls / Switcher Pills ---------- */
-.elinity-video-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.elinity-switcher-pills {
-  display: inline-flex;
-  align-items: center;
-  background: #141414;
-  padding: 4px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.elinity-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #888888;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  font-family: inherit;
-}
-
-.elinity-pill-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.elinity-pill-btn.active {
-  background: #d41414;
-  color: #ffffff;
-  border-color: #ff3333;
-  box-shadow: 0 2px 10px rgba(212, 20, 20, 0.45);
-}
-
-/* ---------- Edition Selection Bar ---------- */
-.elinity-edition-carousel {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 24px;
-  background: #080808;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.elinity-edition-bar-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #666666;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-}
-
-.elinity-edition-chips {
+.yt-channel-stats-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  overflow-x: auto;
-  white-space: nowrap;
-  padding: 2px 0;
-}
-
-.elinity-edition-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: #141414;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  font-size: 13px;
   color: #aaaaaa;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  font-family: inherit;
-  font-size: 12px;
-}
-
-.elinity-edition-chip:hover {
-  color: #ffffff;
-  background: #1c1c1c;
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-.elinity-edition-chip.is-selected {
-  background: rgba(212, 20, 20, 0.15);
-  border-color: #d41414;
-  color: #ffffff;
-}
-
-.edition-chip-name {
-  font-weight: 600;
-}
-
-.edition-chip-badge {
-  font-size: 10px;
-  color: #888888;
-  background: rgba(255, 255, 255, 0.06);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.elinity-edition-chip.is-selected .edition-chip-badge {
-  color: #ff6666;
-  background: rgba(212, 20, 20, 0.2);
-}
-
-/* ---------- Pure Video Stage ---------- */
-.elinity-video-stage {
-  position: relative;
-  width: 100%;
-  background: #000000;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.elinity-player {
-  width: 100%;
-  max-height: 80vh;
-  aspect-ratio: 16 / 9;
-  display: block;
-  background: #000000;
-  outline: none;
-}
-
-/* =========================================================
-   DESCRIPTION & EDITORIAL BREAKDOWN SECTION (BELOW VIDEO)
-   ========================================================= */
-
-.elinity-description-section {
-  padding: 24px;
-  background: #0c0c0c;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-/* ---------- Synopsis Card ---------- */
-.elinity-synopsis-card {
-  background: #121212;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.elinity-synopsis-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  margin: 4px 0 0;
   flex-wrap: wrap;
-  gap: 12px;
 }
 
-.elinity-synopsis-title-group {
+.yt-stat-dot {
+  color: #555555;
+}
+
+.yt-sync-status {
+  color: #2ba640;
+  font-weight: 500;
+}
+
+/* YouTube Pill Filter Bar */
+.yt-chip-bar {
   display: flex;
   align-items: center;
   gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
 }
 
-.elinity-edition-badge {
+.yt-chip-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.yt-chip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #f1f1f1;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  flex-shrink: 0;
+}
+
+.yt-chip-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.yt-chip-pill.active {
+  background: #ffffff;
+  color: #0f0f0f;
+  font-weight: 600;
+  border-color: #ffffff;
+}
+
+.yt-chip-icon {
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   2. THEATER VIDEO PLAYER STAGE
+   ========================================================================== */
+
+.yt-theater-stage {
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 40px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+
+.yt-player-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 720px;
+  background: #000000;
+}
+
+.yt-html5-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Video Information Box */
+.yt-video-info-box {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.yt-badge-tag-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.yt-edition-badge {
+  background: #e50914;
+  color: #ffffff;
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  background: rgba(212, 20, 20, 0.15);
-  color: #ff4d4d;
-  border: 1px solid rgba(212, 20, 20, 0.3);
-  padding: 4px 8px;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
   border-radius: 4px;
 }
 
-.elinity-synopsis-title {
+.yt-resolution-badge {
+  background: rgba(255, 255, 255, 0.08);
+  color: #cccccc;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.yt-video-main-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 6px;
+  line-height: 1.35;
+}
+
+.yt-video-main-subtitle {
+  font-size: 13.5px;
+  color: #aaaaaa;
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+/* Byline Bar */
+.yt-byline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 0 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.yt-byline-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.yt-avatar-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e50914;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.yt-channel-labels {
+  display: flex;
+  flex-direction: column;
+}
+
+.yt-channel-verified-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.yt-verified-check {
+  color: #aaaaaa;
+}
+
+.yt-sub-count {
+  font-size: 12px;
+  color: #aaaaaa;
+}
+
+.yt-byline-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.yt-info-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: #cccccc;
+}
+
+.yt-dossier-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(229, 9, 20, 0.15);
+  border: 1px solid rgba(229, 9, 20, 0.4);
+  color: #ff6b6b;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.yt-dossier-btn:hover {
+  background: #e50914;
+  color: #ffffff;
+}
+
+/* Synopsis Card */
+.yt-synopsis-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-top: 4px;
+}
+
+.yt-synopsis-text {
+  font-size: 13.5px;
+  color: #cccccc;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Chapters Section */
+.yt-chapters-section {
+  padding: 20px 24px 28px;
+  background: #0d0d0d;
+}
+
+.yt-chapters-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.yt-chapters-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.yt-chapters-title h3 {
   font-size: 16px;
   font-weight: 600;
   color: #ffffff;
   margin: 0;
 }
 
-.elinity-meta-badges {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.meta-badge-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #cccccc;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-
-.elinity-synopsis-text {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #bbbbbb;
-  margin: 0;
-}
-
-.elinity-report-cta {
-  margin-top: 4px;
-}
-
-.elinity-report-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #ffffff;
-  background: #1a1a1a;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  padding: 8px 14px;
-  border-radius: 6px;
-  text-decoration: none;
-  transition: all 0.15s ease;
-}
-
-.elinity-report-btn:hover {
-  background: #d41414;
-  border-color: #ff3333;
-}
-
-/* ---------- Chapters & Story Index ---------- */
-.elinity-chapters-container {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.elinity-chapters-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.elinity-chapters-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.elinity-chapters-title-wrap h4 {
-  font-size: 15px;
-  font-weight: 600;
-  color: #ffffff;
-  margin: 0;
-}
-
-.elinity-chapter-count {
-  font-size: 13px;
+.yt-chapters-count {
+  font-size: 12.5px;
   color: #888888;
 }
 
-.elinity-chapters-hint {
-  font-size: 12px;
-  color: #777777;
-  margin: 0;
-}
-
-.elinity-chapters-loading,
-.elinity-chapters-empty {
-  padding: 30px;
+.yt-chapters-loading,
+.yt-chapters-empty {
+  padding: 24px;
   text-align: center;
-  color: #777777;
-  font-size: 13px;
-  background: #111111;
-  border-radius: 8px;
-  border: 1px dashed rgba(255, 255, 255, 0.1);
+  color: #888888;
+  font-size: 13.5px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
 }
 
-.elinity-pulse-spinner {
-  width: 14px;
-  height: 14px;
+.yt-spinner {
+  width: 18px;
+  height: 18px;
   border: 2px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #d41414;
+  border-top-color: #e50914;
   border-radius: 50%;
-  animation: elinitySpin 0.8s linear infinite;
+  animation: yt-spin 0.8s linear infinite;
 }
 
-@keyframes elinitySpin {
+@keyframes yt-spin {
   to { transform: rotate(360deg); }
 }
 
-/* ---------- Story Cards Grid ---------- */
-.elinity-chapters-grid {
+.yt-chapters-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px;
 }
 
-.elinity-chapter-card {
-  background: #111111;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
+.yt-chapter-card {
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: all 0.15s ease;
+  transition: all 0.2s ease;
 }
 
-.elinity-chapter-card:hover {
-  background: #161616;
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-.elinity-chapter-card.is-playing {
-  border-color: #d41414;
-  background: rgba(212, 20, 20, 0.08);
-  box-shadow: 0 0 16px rgba(212, 20, 20, 0.25);
-}
-
-.elinity-chapter-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.elinity-chapter-badges {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.elinity-badge-tag {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-  letter-spacing: 0.04em;
-}
-
-.badge-story {
-  background: #1e1e1e;
-  color: #eeeeee;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.badge-intro {
-  background: rgba(212, 20, 20, 0.2);
-  color: #ff5555;
-  border: 1px solid rgba(212, 20, 20, 0.4);
-}
-
-.elinity-badge-category {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: #999999;
-  letter-spacing: 0.06em;
-}
-
-.elinity-timestamp-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #dddddd;
-  background: #1c1c1c;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 3px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.12s ease;
-  font-family: monospace;
-}
-
-.elinity-timestamp-btn:hover {
-  background: #d41414;
-  color: #ffffff;
-  border-color: #ff3333;
-}
-
-.elinity-chapter-content {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.elinity-chapter-title {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: #ffffff;
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.elinity-chapter-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
-}
-
-.elinity-source-label {
-  font-size: 11px;
-  color: #777777;
-}
-
-.elinity-source-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: #999999;
-  text-decoration: none;
-  transition: color 0.12s ease;
-}
-
-.elinity-source-link:hover {
-  color: #ff4d4d;
-}
-
-/* =========================================================
-   ALL SUPABASE BROADCAST VIDEOS ARCHIVE GALLERY
-   ========================================================= */
-
-.elinity-archive-gallery {
-  margin-top: 12px;
-  padding-top: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.elinity-archive-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.elinity-archive-header h4 {
-  font-size: 15px;
-  font-weight: 600;
-  color: #ffffff;
-  margin: 0;
-}
-
-.elinity-archive-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-}
-
-.elinity-archive-card {
-  background: #111111;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.elinity-archive-card:hover {
-  background: #181818;
+.yt-chapter-card:hover {
+  background: #202020;
   border-color: rgba(255, 255, 255, 0.2);
   transform: translateY(-2px);
 }
 
-.elinity-archive-card.selected {
-  border-color: #d41414;
-  background: rgba(212, 20, 20, 0.06);
-  box-shadow: 0 4px 20px rgba(212, 20, 20, 0.2);
+.yt-chapter-card.is-playing {
+  border-color: #e50914;
+  background: rgba(229, 9, 20, 0.08);
+  box-shadow: 0 0 12px rgba(229, 9, 20, 0.2);
 }
 
-.archive-card-top {
+.yt-chapter-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
 
-.archive-badge {
-  font-size: 10px;
+.yt-chapter-badge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yt-chapter-num {
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #ff4d4d;
-  background: rgba(212, 20, 20, 0.15);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
+}
+
+.yt-chapter-num.intro {
+  background: #e50914;
+}
+
+.yt-chapter-cat {
+  font-size: 10.5px;
+  color: #aaaaaa;
   text-transform: uppercase;
 }
 
-.archive-date {
-  font-size: 11px;
-  color: #777777;
+.yt-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #3ea6ff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.archive-card-title {
-  font-size: 14px;
+.yt-jump-btn:hover {
+  background: #3ea6ff;
+  color: #0f0f0f;
+}
+
+.yt-chapter-story-title {
+  font-size: 13.5px;
   font-weight: 600;
   color: #ffffff;
-  margin: 0;
-  line-height: 1.35;
-}
-
-.archive-card-sub {
-  font-size: 12px;
-  color: #888888;
   margin: 0;
   line-height: 1.4;
   display: -webkit-box;
@@ -630,51 +513,348 @@
   overflow: hidden;
 }
 
-.archive-card-footer {
+.yt-chapter-source-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
   margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 11.5px;
 }
 
-.archive-meta {
+.yt-source-text {
+  color: #888888;
+}
+
+.yt-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #3ea6ff;
+  text-decoration: none;
+}
+
+.yt-source-link:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   3. YOUTUBE HOMEPAGE VIDEO GRID (LATEST NEWS FIRST)
+   ========================================================================== */
+
+.yt-homepage-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.yt-feed-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.yt-feed-title-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.yt-feed-heading {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.yt-feed-count-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: #aaaaaa;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.yt-feed-hint {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ff4d4d;
+}
+
+/* YouTube Responsive Grid */
+.yt-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 28px 18px;
+}
+
+/* Individual YouTube Video Card */
+.yt-card {
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+  background: transparent;
+}
+
+.yt-card:hover {
+  transform: translateY(-4px);
+}
+
+.yt-card.active-watching {
+  outline: 2px solid #e50914;
+  outline-offset: 4px;
+}
+
+/* 16:9 Thumbnail Box */
+.yt-card-thumbnail {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #181818;
+}
+
+.yt-thumb-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.yt-card:hover .yt-thumb-image {
+  transform: scale(1.04);
+}
+
+.yt-thumb-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #181818 0%, #0d0d0d 100%);
+  z-index: 0;
+}
+
+.yt-thumb-badge-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+}
+
+.badge-new-latest {
+  background: #e50914;
+  color: #ffffff;
   font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(229, 9, 20, 0.4);
+}
+
+.badge-tag {
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  color: #f1f1f1;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+
+.yt-thumb-duration {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  z-index: 2;
+  letter-spacing: 0.02em;
+}
+
+/* Play Overlay on Hover */
+.yt-hover-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 3;
+}
+
+.yt-card:hover .yt-hover-overlay {
+  opacity: 1;
+}
+
+.yt-play-button-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e50914;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(229, 9, 20, 0.5);
+  transform: scale(0.9);
+  transition: transform 0.2s ease;
+}
+
+.yt-card:hover .yt-play-button-icon {
+  transform: scale(1.05);
+}
+
+/* Metadata Row Below Thumbnail (YouTube Iconic Layout) */
+.yt-card-details {
+  display: flex;
+  gap: 12px;
+  padding: 12px 2px 6px;
+}
+
+.yt-card-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #e50914;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.yt-card-avatar-e {
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.yt-card-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-card-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 4px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-card:hover .yt-card-title {
+  color: #ffffff;
+}
+
+.yt-card-channel-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.yt-card-channel-name {
+  font-size: 13px;
   color: #aaaaaa;
 }
 
-.archive-play-btn {
+.yt-card-verified {
+  color: #888888;
+}
+
+.yt-card-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #888888;
+}
+
+.yt-stat-bullet {
+  font-size: 10px;
+}
+
+.yt-card-action-row {
+  margin-top: 8px;
+}
+
+.yt-watch-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+  font-size: 12px;
   font-weight: 600;
-  background: #1e1e1e;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  padding: 4px 10px;
-  border-radius: 4px;
+  padding: 5px 12px;
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s ease;
 }
 
-.elinity-archive-card.selected .archive-play-btn,
-.archive-play-btn:hover {
-  background: #d41414;
-  border-color: #ff3333;
+.yt-watch-btn:hover,
+.yt-watch-btn.is-active {
+  background: #e50914;
+  border-color: #e50914;
+  color: #ffffff;
 }
 
-@media (max-width: 768px) {
-  .elinity-video-header {
+/* ==========================================================================
+   RESPONSIVE DESIGN (MOBILE & TABLET)
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .yt-broadcast-container {
+    padding: 0 12px 36px;
+  }
+  .yt-channel-banner {
     flex-direction: column;
     align-items: flex-start;
+    gap: 12px;
   }
-  .elinity-chapters-grid {
-    grid-template-columns: 1fr;
+  .yt-byline-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
   }
-  .elinity-archive-grid {
+  .yt-video-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .yt-video-grid {
     grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .yt-video-main-title {
+    font-size: 17px;
+  }
+  .yt-channel-name-header {
+    font-size: 18px;
   }
 }
