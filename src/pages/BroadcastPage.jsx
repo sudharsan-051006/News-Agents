@@ -45,7 +45,7 @@ export default function BroadcastPage() {
 
             <button type="button" className="nav-link active">
               <Tv size={16} strokeWidth={1.8} />
-              <span>Live Broadcast</span>
+              <span>Broadcast</span>
               <span className="nav-live-dot" />
             </button>
           </nav>

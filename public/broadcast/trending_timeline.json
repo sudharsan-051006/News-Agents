@@ -1,0 +1,116 @@
+[
+  {
+    "segment": "INTRO",
+    "title": "Welcome & Daily Briefing",
+    "link": "",
+    "start_time": 0.0,
+    "end_time": 15.86
+  },
+  {
+    "segment": "STORY #01",
+    "index": 1,
+    "category": "INDIA AFFAIRS",
+    "title": "FIH Youth Hockey5s World Cup 2026: India men\u2019s, women\u2019s teams get",
+    "link": "https://sportstar.thehindu.com/hockey/india-fixtures-youth-hockey5s-world-cup-2026-schedule/article71749960.ece",
+    "source": "Sports Star",
+    "start_time": 15.86,
+    "end_time": 27.76
+  },
+  {
+    "segment": "STORY #02",
+    "index": 2,
+    "category": "GENERAL NEWS",
+    "title": "Latham, Blundell fifties give NZ advantage after hard-fought open",
+    "link": "https://www.cricinfo.com/ci/content/story/1564389.html?ex_cid=OTC-RSS",
+    "source": "ESPN Cricinfo India",
+    "start_time": 27.76,
+    "end_time": 37.77
+  },
+  {
+    "segment": "STORY #03",
+    "index": 3,
+    "category": "GENERAL NEWS",
+    "title": "Guinea-Bissau's military leaders delay return to civilian rule un",
+    "link": "https://www.bbc.co.uk/news/articles/cm879e5yxjq5o?at_medium=RSS&at_campaign=rss",
+    "source": "BBC World",
+    "start_time": 37.77,
+    "end_time": 48.52
+  },
+  {
+    "segment": "STORY #04",
+    "index": 4,
+    "category": "GENERAL NEWS",
+    "title": "SC observes \u2018brazen violation\u2019 of Tamil Nadu Deepathoon order, sa",
+    "link": "https://www.hindustantimes.com/india-news/sc-observes-brazen-violation-of-tamil-nadu-deepathoon-order-says-time-to-deal-with-iron-hand-101795767767260.html",
+    "source": "Hindustan Times",
+    "start_time": 48.52,
+    "end_time": 57.74
+  },
+  {
+    "segment": "STORY #05",
+    "index": 5,
+    "category": "GENERAL NEWS",
+    "title": "Sexual harassment case against Kallakurichi MLA by IAS officer in",
+    "link": "https://www.thehindu.com/news/national/tamil-nadu/kallakurichi-mla-woman-ias-officer-sexual-harassment-case-timeline-of-key-developments/article71746164.ece",
+    "source": "The Hindu",
+    "start_time": 57.74,
+    "end_time": 67.17
+  },
+  {
+    "segment": "STORY #06",
+    "index": 6,
+    "category": "GENERAL NEWS",
+    "title": "The absolute best Black Friday deals we\u2019ve found (so far)",
+    "link": "https://www.theverge.com/gadgets/1039190/best-black-friday-2026-deals-tech-gadgets-gift-ideas",
+    "source": "The Verge",
+    "start_time": 67.17,
+    "end_time": 79.7
+  },
+  {
+    "segment": "STORY #07",
+    "index": 7,
+    "category": "GENERAL NEWS",
+    "title": "Kharge convenes Opposition floor leaders to meet on November 28 f",
+    "link": "https://www.thehindu.com/news/national/kharge-convenes-opposition-floor-leaders-to-meet-on-november-28-for-devising-strategy-dmk-invited/article71750083.ece",
+    "source": "The Hindu",
+    "start_time": 79.7,
+    "end_time": 87.24
+  },
+  {
+    "segment": "STORY #08",
+    "index": 8,
+    "category": "GENERAL NEWS",
+    "title": "Telangana Minister Komatireddy extends \u20b96 lakh aid to student in",
+    "link": "https://www.thehindu.com/news/national/telangana/telangana-minister-komatireddy-extends-6-lakh-aid-to-student-in-germany/article71749957.ece",
+    "source": "The Hindu",
+    "start_time": 87.24,
+    "end_time": 97.63
+  },
+  {
+    "segment": "STORY #09",
+    "index": 9,
+    "category": "GENERAL NEWS",
+    "title": "Punjab CM launches Smart Ration Card Scheme to benefit 10 lakh be",
+    "link": "https://www.thehindu.com/news/national/punjab/punjab-cm-launches-smart-ration-card-scheme-to-benefit-10-lakh-beneficiaries/article71750004.ece",
+    "source": "The Hindu",
+    "start_time": 97.63,
+    "end_time": 106.51
+  },
+  {
+    "segment": "STORY #10",
+    "index": 10,
+    "category": "GENERAL NEWS",
+    "title": "NGT-appointed amicus report flags gaps in Keralam\u2019s solid, liquid",
+    "link": "https://www.thehindu.com/news/national/kerala/ngt-appointed-amicus-report-flags-gaps-in-keralams-solid-liquid-waste-management/article71749825.ece",
+    "source": "The Hindu",
+    "start_time": 106.51,
+    "end_time": 120.0
+  },
+  {
+    "segment": "OUTRO",
+    "title": "Bulletin Sign-Off & Closing Note",
+    "link": "",
+    "start_time": 120.0,
+    "end_time": 134.86
+  }
+]

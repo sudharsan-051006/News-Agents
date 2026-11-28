@@ -1,0 +1,266 @@
+[
+  {
+    "segment": "INTRO",
+    "title": "Welcome & Daily Briefing",
+    "link": "",
+    "start_time": 0.0,
+    "end_time": 16.01
+  },
+  {
+    "segment": "STORY #01",
+    "index": 1,
+    "category": "GEOPOLITICS",
+    "title": "DR Congo: Peacekepers step up civilian protection amid fighting in Ituri",
+    "link": "https://news.un.org/feed/view/en/story/2026/11/1168883",
+    "source": "UN NEWS",
+    "start_time": 16.01,
+    "end_time": 29.91
+  },
+  {
+    "segment": "STORY #02",
+    "index": 2,
+    "category": "GEOPOLITICS",
+    "title": "\u2018Come right now\u2019: How a crisis centre in Samarkand helps women escape violence",
+    "link": "https://news.un.org/feed/view/en/story/2026/11/1168878",
+    "source": "UN NEWS",
+    "start_time": 29.91,
+    "end_time": 39.82
+  },
+  {
+    "segment": "STORY #03",
+    "index": 3,
+    "category": "GEOPOLITICS",
+    "title": "Maritime trade stagnates amid geopolitical uncertainty",
+    "link": "https://news.un.org/feed/view/en/story/2026/11/1168884",
+    "source": "UN NEWS",
+    "start_time": 39.82,
+    "end_time": 56.26
+  },
+  {
+    "segment": "STORY #04",
+    "index": 4,
+    "category": "GEOPOLITICS",
+    "title": "Morocco\u2019s Royal Industrial Vision: A Global Strategic Opportunity",
+    "link": "https://thediplomat.com/2026/11/moroccos-royal-industrial-vision-a-global-strategic-opportunity/",
+    "source": "THEDIPLOMAT",
+    "start_time": 56.26,
+    "end_time": 68.33
+  },
+  {
+    "segment": "STORY #05",
+    "index": 5,
+    "category": "GEOPOLITICS",
+    "title": "Is the Philippines Isolated Within ASEAN?",
+    "link": "https://thediplomat.com/2026/11/is-the-philippines-isolated-within-asean/",
+    "source": "THEDIPLOMAT",
+    "start_time": 68.33,
+    "end_time": 80.16
+  },
+  {
+    "segment": "STORY #06",
+    "index": 6,
+    "category": "LOCAL",
+    "title": "Supreme Court rejects plea to remove video of Italian politician\u2019s \u2018Vote Chor\u2019 slogan at...",
+    "link": "https://www.thehindu.com/news/national/supreme-court-rejects-plea-to-remove-video-of-italian-politicians-vote-chor-slogan-at-bharat-summit-2026/article71749802.ece",
+    "source": "DEFAULT",
+    "start_time": 80.16,
+    "end_time": 92.02
+  },
+  {
+    "segment": "STORY #07",
+    "index": 7,
+    "category": "LOCAL",
+    "title": "KPCC chief Sunny Joseph seeks meeting with Rahul Gandhi, Kharge amid factional rumblings in...",
+    "link": "https://www.thehindu.com/news/national/kerala/kpcc-chief-sunny-joseph-seeks-meeting-with-rahul-gandhi-kharge-amid-factional-rumblings-in-congress/article71749799.ece",
+    "source": "DEFAULT",
+    "start_time": 92.02,
+    "end_time": 103.68
+  },
+  {
+    "segment": "STORY #08",
+    "index": 8,
+    "category": "LOCAL",
+    "title": "AirAsia delays staff salary payments to end of month, internal email shows",
+    "link": "https://www.thehindu.com/news/international/airasia-delays-staff-salary-payments-to-end-of-month-internal-email-shows/article71749725.ece",
+    "source": "DEFAULT",
+    "start_time": 103.68,
+    "end_time": 115.3
+  },
+  {
+    "segment": "STORY #09",
+    "index": 9,
+    "category": "LOCAL",
+    "title": "Major storm batters U.S. on Thanksgiving holiday; 400 flights cancelled",
+    "link": "https://www.thehindu.com/news/international/major-storm-batters-us-on-thanksgiving-holiday-400-flights-cancelled/article71749233.ece",
+    "source": "DEFAULT",
+    "start_time": 115.3,
+    "end_time": 128.93
+  },
+  {
+    "segment": "STORY #10",
+    "index": 10,
+    "category": "LOCAL",
+    "title": "Malayalam director Martin Prakkat, two others booked over displaying man\u2019s phone number in film",
+    "link": "https://www.thehindu.com/news/national/kerala/malayalam-director-martin-prakkat-two-others-booked-over-displaying-mans-phone-number-in-film/article71749373.ece",
+    "source": "DEFAULT",
+    "start_time": 128.93,
+    "end_time": 139.27
+  },
+  {
+    "segment": "STORY #11",
+    "index": 11,
+    "category": "MOVIES",
+    "title": "Jo Bachay Hain Sang Samait Lo: NEW Threat For Netflix India; FWICE Warns To Halt Netflix...",
+    "link": "https://www.filmibeat.com/ott/jo-bachay-hain-sang-samait-lo-netflix-controversy-fwice-new-threat-wanrs-to-halt-shoot-across-india-539475.html",
+    "source": "OTT-FB",
+    "start_time": 139.27,
+    "end_time": 151.32
+  },
+  {
+    "segment": "STORY #12",
+    "index": 12,
+    "category": "MOVIES",
+    "title": "Candace Cameron Bure Says She Gets \u201cSubstantial\u201d Residuals From \u2018Full House\u2019",
+    "link": "https://www.hollywoodreporter.com/tv/tv-news/candace-cameron-bure-substantial-residuals-full-house-1236764049/",
+    "source": "HOLLYWOOD REPORTER",
+    "start_time": 151.32,
+    "end_time": 163.27
+  },
+  {
+    "segment": "STORY #13",
+    "index": 13,
+    "category": "MOVIES",
+    "title": "Gerald R. Molen, Oscar-Winning Producer on \u2018Schindler\u2019s List,\u2019 Dies at 91",
+    "link": "https://www.hollywoodreporter.com/movies/movie-news/gerald-molen-dead-schindlers-list-jurassic-park-spielberg-1236764035/",
+    "source": "HOLLYWOOD REPORTER",
+    "start_time": 163.27,
+    "end_time": 173.76
+  },
+  {
+    "segment": "STORY #14",
+    "index": 14,
+    "category": "MOVIES",
+    "title": "\u2018A Paw Patrol Christmas\u2019: When and Where to Stream the Animated Holiday Special Online Free",
+    "link": "https://www.hollywoodreporter.com/tv/tv-news/watch-a-paw-patrol-christmas-stream-cbs-special-online-free-1236436268/",
+    "source": "HOLLYWOOD REPORTER",
+    "start_time": 173.76,
+    "end_time": 183.58
+  },
+  {
+    "segment": "STORY #15",
+    "index": 15,
+    "category": "MOVIES",
+    "title": "Pak Actor Hamza Ali Abbasi Old Pic With 26/11 Mastermind Hafiz Saeed Resurfaces Amid JBHSSL...",
+    "link": "https://www.filmibeat.com/ott/pak-actor-hamza-ali-abbasi-old-pic-with-26-11-mastermind-hafiz-saeed-resurfaces-amid-jbhssl-boycott-539419.html",
+    "source": "OTT-FB",
+    "start_time": 183.58,
+    "end_time": 200.26
+  },
+  {
+    "segment": "STORY #16",
+    "index": 16,
+    "category": "SPORTS",
+    "title": "Indian sports wrap, November 27: Prasad Salap\u2019s four-gold flourish powers Maharashtra\u2019s...",
+    "link": "https://sportstar.thehindu.com/other-sports/indian-sports-updates-wrap-november-27-friday-results-today-headlines-india-games/article71749560.ece",
+    "source": "DEFAULT",
+    "start_time": 200.26,
+    "end_time": 213.75
+  },
+  {
+    "segment": "STORY #17",
+    "index": 17,
+    "category": "SPORTS",
+    "title": "India vs Malaysia, Women\u2019s Asian Champions Trophy semifinal: Schedule, squad, live...",
+    "link": "https://sportstar.thehindu.com/hockey/india-vs-malaysia-womens-asian-champions-trophy-semifinal-bhopal-live-streaming-schedule-squad/article71749751.ece",
+    "source": "DEFAULT",
+    "start_time": 213.75,
+    "end_time": 226.64
+  },
+  {
+    "segment": "STORY #18",
+    "index": 18,
+    "category": "SPORTS",
+    "title": "Shane Warne tribute song Wizard of Aus released by The Wolfe Brothers",
+    "link": "https://sportstar.thehindu.com/cricket/the-wolfe-brothers-shane-warne-tribute-song-wizard-of-aus-warnies-song/article71749714.ece",
+    "source": "DEFAULT",
+    "start_time": 226.64,
+    "end_time": 246.34
+  },
+  {
+    "segment": "STORY #19",
+    "index": 19,
+    "category": "SPORTS",
+    "title": "Latham, Blundell fifties gives NZ advantage after hard-fought opening day",
+    "link": "https://www.cricinfo.com/ci/content/story/1564389.html?ex_cid=OTC-RSS",
+    "source": "6",
+    "start_time": 246.34,
+    "end_time": 256.8
+  },
+  {
+    "segment": "STORY #20",
+    "index": 20,
+    "category": "SPORTS",
+    "title": "IND vs NZ, 2nd Test: Akash\u2019s deep impact helps India peg back on closely-fought day",
+    "link": "https://sportstar.thehindu.com/cricket/india-vs-new-zealand-second-test-day-1-score-report-summary-highlights/article71749581.ece",
+    "source": "DEFAULT",
+    "start_time": 256.8,
+    "end_time": 268.18
+  },
+  {
+    "segment": "STORY #21",
+    "index": 21,
+    "category": "TECH",
+    "title": "How to Design a Final Year Project Database: ERD and Normalization to 3NF in MySQL",
+    "link": "https://dev.to/fyp_services/how-to-design-a-final-year-project-database-erd-and-normalization-to-3nf-in-mysql-2fao",
+    "source": "DEV",
+    "start_time": 268.18,
+    "end_time": 286.56
+  },
+  {
+    "segment": "STORY #22",
+    "index": 22,
+    "category": "TECH",
+    "title": "Avoiding Partially Written Export Files in GBase 8a with Python UDFs",
+    "link": "https://dev.to/michaelfv/avoiding-partially-written-export-files-in-gbase-8a-with-python-udfs-3moa",
+    "source": "DEV",
+    "start_time": 286.56,
+    "end_time": 301.9
+  },
+  {
+    "segment": "STORY #23",
+    "index": 23,
+    "category": "TECH",
+    "title": "Shopify Admin API Tutorial 2026: Create, Read, Update & Delete Products in Your Shopify App",
+    "link": "https://dev.to/fayyaz_ahmed_59771a838089/shopify-admin-api-tutorial-2026-create-read-update-delete-products-in-your-shopify-app-47a9",
+    "source": "DEV",
+    "start_time": 301.9,
+    "end_time": 320.67
+  },
+  {
+    "segment": "STORY #24",
+    "index": 24,
+    "category": "TECH",
+    "title": "Rs 109 crore taken from Haryana panchayat accounts at PNB: how the payment chain was abused",
+    "link": "https://dev.to/manuj_kumarpandey_c3f050/rs-109-crore-taken-from-haryana-panchayat-accounts-at-pnb-how-the-payment-chain-was-abused-2p7j",
+    "source": "DEV",
+    "start_time": 320.67,
+    "end_time": 339.46
+  },
+  {
+    "segment": "STORY #25",
+    "index": 25,
+    "category": "TECH",
+    "title": "Predictive HVAC Maintenance: Using System Data to Identify Problems Earlier",
+    "link": "https://dev.to/quickhvacfix/predictive-hvac-maintenance-using-system-data-to-identify-problems-earlier-2kco",
+    "source": "DEV",
+    "start_time": 339.46,
+    "end_time": 350.72
+  },
+  {
+    "segment": "OUTRO",
+    "title": "Bulletin Sign-Off & Closing Note",
+    "link": "",
+    "start_time": 350.72,
+    "end_time": 365.38
+  }
+]

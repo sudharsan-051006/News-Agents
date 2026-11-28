@@ -1,7 +1,7 @@
 /* =========================================================
-   ELINITY BROADCAST VIDEO PLAYER
+   ELINITY BROADCAST VIDEO PLAYER & EDITORIAL BREAKDOWN
    Strict Elinity Architectural Design: Black, Red & White
-   No Blue Boxes • No Clutter • Video-First Cinema Layout
+   No Blue Boxes • High Legibility • Interactive Cinema Hub
    ========================================================= */
 
 .elinity-video-container {
@@ -10,10 +10,10 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: #ffffff;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
 }
 
 /* ---------- Header Bar ---------- */
@@ -21,11 +21,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: 16px 24px;
   background: #000000;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
 }
 
 .elinity-video-title-area {
@@ -42,8 +42,8 @@
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  padding: 4px 9px;
+  letter-spacing: 0.08em;
+  padding: 5px 10px;
   border-radius: 4px;
   text-transform: uppercase;
 }
@@ -65,11 +65,11 @@
 .elinity-title-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .elinity-video-title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   color: #ffffff;
   margin: 0;
@@ -82,7 +82,7 @@
   margin: 0;
 }
 
-/* ---------- Controls / Switcher ---------- */
+/* ---------- Controls / Switcher Pills ---------- */
 .elinity-video-controls {
   display: flex;
   align-items: center;
@@ -94,17 +94,17 @@
   display: inline-flex;
   align-items: center;
   background: #141414;
-  padding: 3px;
+  padding: 4px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  gap: 3px;
+  gap: 4px;
 }
 
 .elinity-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  gap: 7px;
+  padding: 7px 16px;
   font-size: 13px;
   font-weight: 600;
   border-radius: 6px;
@@ -118,13 +118,14 @@
 
 .elinity-pill-btn:hover {
   color: #ffffff;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .elinity-pill-btn.active {
   background: #d41414;
   color: #ffffff;
   border-color: #ff3333;
-  box-shadow: 0 2px 8px rgba(212, 20, 20, 0.4);
+  box-shadow: 0 2px 10px rgba(212, 20, 20, 0.45);
 }
 
 /* ---------- Pure Video Stage ---------- */
@@ -144,4 +145,325 @@
   display: block;
   background: #000000;
   outline: none;
+}
+
+/* =========================================================
+   DESCRIPTION & EDITORIAL BREAKDOWN SECTION (BELOW VIDEO)
+   ========================================================= */
+
+.elinity-description-section {
+  padding: 24px;
+  background: #0c0c0c;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- Synopsis Card ---------- */
+.elinity-synopsis-card {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.elinity-synopsis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.elinity-synopsis-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.elinity-edition-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: rgba(212, 20, 20, 0.15);
+  color: #ff4d4d;
+  border: 1px solid rgba(212, 20, 20, 0.3);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.elinity-synopsis-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.elinity-meta-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #cccccc;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.elinity-synopsis-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #bbbbbb;
+  margin: 0;
+}
+
+.elinity-report-cta {
+  margin-top: 4px;
+}
+
+.elinity-report-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 8px 14px;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.elinity-report-btn:hover {
+  background: #d41414;
+  border-color: #ff3333;
+}
+
+/* ---------- Chapters & Story Index ---------- */
+.elinity-chapters-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.elinity-chapters-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.elinity-chapters-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.elinity-chapters-title-wrap h4 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.elinity-chapter-count {
+  font-size: 13px;
+  color: #888888;
+}
+
+.elinity-chapters-hint {
+  font-size: 12px;
+  color: #777777;
+  margin: 0;
+}
+
+.elinity-chapters-loading,
+.elinity-chapters-empty {
+  padding: 30px;
+  text-align: center;
+  color: #777777;
+  font-size: 13px;
+  background: #111111;
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.elinity-pulse-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #d41414;
+  border-radius: 50%;
+  animation: elinitySpin 0.8s linear infinite;
+}
+
+@keyframes elinitySpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- Story Cards Grid ---------- */
+.elinity-chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.elinity-chapter-card {
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.15s ease;
+}
+
+.elinity-chapter-card:hover {
+  background: #161616;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.elinity-chapter-card.is-playing {
+  border-color: #d41414;
+  background: rgba(212, 20, 20, 0.08);
+  box-shadow: 0 0 16px rgba(212, 20, 20, 0.25);
+}
+
+.elinity-chapter-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.elinity-chapter-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.elinity-badge-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+.badge-story {
+  background: #1e1e1e;
+  color: #eeeeee;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.badge-intro {
+  background: rgba(212, 20, 20, 0.2);
+  color: #ff5555;
+  border: 1px solid rgba(212, 20, 20, 0.4);
+}
+
+.elinity-badge-category {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #999999;
+  letter-spacing: 0.06em;
+}
+
+.elinity-timestamp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #dddddd;
+  background: #1c1c1c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  font-family: monospace;
+}
+
+.elinity-timestamp-btn:hover {
+  background: #d41414;
+  color: #ffffff;
+  border-color: #ff3333;
+}
+
+.elinity-chapter-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.elinity-chapter-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #ffffff;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.elinity-chapter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.elinity-source-label {
+  font-size: 11px;
+  color: #777777;
+}
+
+.elinity-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #999999;
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+
+.elinity-source-link:hover {
+  color: #ff4d4d;
+}
+
+@media (max-width: 768px) {
+  .elinity-video-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .elinity-chapters-grid {
+    grid-template-columns: 1fr;
+  }
 }

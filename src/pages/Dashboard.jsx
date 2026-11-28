@@ -1013,7 +1013,7 @@ export default function Dashboard() {
   }
 
   const topbarLabels = {
-    broadcast: "Live Broadcast Channel",
+    broadcast: "Broadcast",
     public: "Public Categories",
     manage: "Manage Categories",
     journals: "Journals",
@@ -1023,7 +1023,7 @@ export default function Dashboard() {
   const initial = (userEmail?.[0] || "R").toUpperCase();
   const navItems = [
     { key: "feed", label: "Dashboard", icon: LayoutDashboard },
-    { key: "broadcast", label: "Live Broadcast", icon: Tv, isLive: true },
+    { key: "broadcast", label: "Broadcast", icon: Tv, isLive: true },
     { key: "journals", label: "Journals", icon: BookOpen },
     { key: "public", label: "Public", icon: Globe2 },
     { key: "manage", label: "Manage", icon: FolderCog },
@@ -1291,20 +1291,6 @@ export default function Dashboard() {
         ) : (
           <div className="dashboard-content">
             <section className="feed-column">
-              <div className="live-broadcast-banner" onClick={() => setCategoryView("broadcast")}>
-                <div className="live-banner-left">
-                  <span className="live-pulse-badge">
-                    <span className="pulse-dot"></span> LIVE ON AIR
-                  </span>
-                  <div className="live-banner-meta">
-                    <span className="live-banner-title">Elinity Live Broadcast • Top 25 Daily & Trending Bulletins</span>
-                    <span className="live-banner-subtitle">Click to tune in to our dedicated Live Channel theater with interactive chapters</span>
-                  </div>
-                </div>
-                <button type="button" className="live-banner-cta" onClick={() => setCategoryView("broadcast")}>
-                  <Tv size={15} /> <span>Watch Live Channel</span>
-                </button>
-              </div>
               <div className="mobile-greeting"><span className="eyebrow">YOUR DAILY BRIEFING</span><h1>Stories worth your time.</h1></div>
               {featuredStories.length ? (
                 <div

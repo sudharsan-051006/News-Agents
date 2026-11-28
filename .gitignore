@@ -28,3 +28,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Temporary video scratch files
+/*.mp4
+intro_generator/
+public/broadcast/short_*.mp4
+public/elinity_broadcast_15s.mp4
