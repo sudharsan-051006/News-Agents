@@ -47,6 +47,38 @@ const formatTime = (seconds) => {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 };
 
+function VideoDurationBadge({ videoUrl, initialDuration }) {
+  const [durationStr, setDurationStr] = useState(initialDuration || "");
+
+  useEffect(() => {
+    if (initialDuration && initialDuration !== "10:00") {
+      setDurationStr(initialDuration);
+      return;
+    }
+    if (!videoUrl) return;
+
+    let isMounted = true;
+    const probeVid = document.createElement("video");
+    probeVid.preload = "metadata";
+    probeVid.src = videoUrl;
+
+    const handleLoadedMetadata = () => {
+      if (isMounted && probeVid.duration && !isNaN(probeVid.duration) && isFinite(probeVid.duration)) {
+        setDurationStr(formatTime(probeVid.duration));
+      }
+    };
+
+    probeVid.addEventListener("loadedmetadata", handleLoadedMetadata);
+    return () => {
+      isMounted = false;
+      probeVid.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      probeVid.src = "";
+    };
+  }, [videoUrl, initialDuration]);
+
+  return <div className="yt-thumb-duration-pill">{durationStr || initialDuration || "05:00"}</div>;
+}
+
 export default function NewsBulletinPlayer() {
   // ZERO HARDCODED VIDEOS: Dynamically discovered from Supabase Storage
   const [videos, setVideos] = useState([]);
@@ -621,7 +653,7 @@ export default function NewsBulletinPlayer() {
                 }}
               >
                 <Bookmark size={19} />
-                <span className="yt-side-label">Saved in Supabase</span>
+                <span className="yt-side-label">Saved</span>
                 <span className="yt-side-tag-pill saved">{savedBroadcasts.length}</span>
               </button>
             </div>
@@ -662,15 +694,6 @@ export default function NewsBulletinPlayer() {
             >
               All Videos ({videos.length})
             </button>
-
-            <button
-              type="button"
-              className={`yt-filter-chip ${activeFilterChip === "latest" ? "active" : ""}`}
-              onClick={() => setActiveFilterChip("latest")}
-            >
-              <span className="chip-live-icon">🔴</span> Latest News First
-            </button>
-
             <button
               type="button"
               className={`yt-filter-chip ${activeFilterChip === "top25" ? "active" : ""}`}
@@ -712,7 +735,7 @@ export default function NewsBulletinPlayer() {
                 setActiveSidebarNav("saved");
               }}
             >
-              <Bookmark size={13} /> Saved in Supabase ({savedBroadcasts.length})
+              <Bookmark size={13} /> Saved ({savedBroadcasts.length})
             </button>
           </div>
 
@@ -735,6 +758,13 @@ export default function NewsBulletinPlayer() {
                       preload="metadata"
                       poster={activeVideo.thumbnailUrl}
                       onTimeUpdate={handleTimeUpdate}
+                      onLoadedMetadata={(e) => {
+                        const dur = e.target.duration;
+                        if (dur && !isNaN(dur) && isFinite(dur)) {
+                          const formatted = formatTime(dur);
+                          setActiveVideo((prev) => (prev ? { ...prev, duration: formatted, duration_seconds: dur } : prev));
+                        }
+                      }}
                     >
                       <source src={activeVideo.videoUrl} type="video/mp4" />
                       Your browser does not support high-definition video playback.
@@ -745,11 +775,6 @@ export default function NewsBulletinPlayer() {
                   <div className="yt-video-meta-box">
                     <div className="yt-video-tags-row">
                       <span className="yt-tag-pill">{activeVideo.badge || "BROADCAST"}</span>
-                      <span className="yt-tag-hd">{activeVideo.resolution || "1080p 24fps HD"}</span>
-                      <span className="yt-tag-time">{activeVideo.duration || "10:14"}</span>
-                      <span className="yt-storage-filename-pill" title="Supabase Storage File">
-                        💾 Storage: {currentVideoName}
-                      </span>
                     </div>
 
                     <h2 className="yt-video-title-heading">{activeVideo.title}</h2>
@@ -834,7 +859,6 @@ export default function NewsBulletinPlayer() {
                         <span className="yt-dot-sep">•</span>
                         <strong>{activeVideo.publishedAgo || activeVideo.publishedAt}</strong>
                         <span className="yt-dot-sep">•</span>
-                        <span className="yt-desc-tags">#ElinityNews #AIIntelligence #SupabaseStorage</span>
                       </div>
                       <p className="yt-desc-content">{activeVideo.summary}</p>
                       <div className="yt-desc-footer">
@@ -845,68 +869,7 @@ export default function NewsBulletinPlayer() {
                     </div>
                   </div>
 
-                  {/* Chapters */}
-                  {storiesOnly.length > 0 && (
-                    <div className="yt-chapters-container">
-                      <div className="yt-chapters-heading-row">
-                        <div className="yt-chapters-title-left">
-                          <Layers size={17} color="#e50914" />
-                          <h4>Interactive Story Chapters & Source Links</h4>
-                        </div>
-                        <span className="yt-chapters-badge">{storiesOnly.length} Verified Segments</span>
-                      </div>
-
-                      <div className="yt-chapters-scroll-grid">
-                        {storiesOnly.map((item, idx) => {
-                          const isCurrent = idx === activeChapterIndex;
-                          const isIntro = item.segment === "INTRO";
-                          const storyNum = item.index ? `#${String(item.index).padStart(2, "0")}` : item.segment;
-
-                          return (
-                            <div
-                              key={`${item.segment}-${idx}`}
-                              className={`yt-timeline-chapter-card ${isCurrent ? "playing" : ""}`}
-                            >
-                              <div className="yt-chap-top-row">
-                                <span className={`yt-chap-num ${isIntro ? "intro" : ""}`}>{storyNum}</span>
-                                {item.category && <span className="yt-chap-category">{item.category}</span>}
-                                <button
-                                  type="button"
-                                  className="yt-chap-time-btn"
-                                  onClick={() => handleSeek(item.start_time)}
-                                  title={`Jump to ${formatTime(item.start_time)}`}
-                                >
-                                  <Play size={10} fill="currentColor" />
-                                  <span>{formatTime(item.start_time)}</span>
-                                </button>
-                              </div>
-
-                              <h5 className="yt-chap-title">{item.title}</h5>
-
-                              {item.source && (
-                                <div className="yt-chap-foot-row">
-                                  <span className="yt-chap-source">Source: {item.source}</span>
-                                  {item.link ? (
-                                    <a
-                                      href={item.link}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="yt-chap-ext-link"
-                                    >
-                                      <span>Read</span>
-                                      <ExternalLink size={11} />
-                                    </a>
-                                  ) : null}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Comments Section */}
+                  {/* Chapters */}                  {/* Comments Section */}
                   <div className="yt-comments-section">
                     <div className="yt-comments-header">
                       <h3>{comments.length} Comments</h3>
@@ -1058,51 +1021,6 @@ export default function NewsBulletinPlayer() {
                 </section>
               </div>
 
-              {/* Right Column: Up Next / Related Available Videos */}
-              <aside className="yt-watch-secondary-col">
-                <div className="yt-up-next-header">
-                  <h4>More Broadcasts</h4>
-                  <button
-                    type="button"
-                    className="yt-view-all-link"
-                    onClick={() => setActiveView("home")}
-                  >
-                    View All
-                  </button>
-                </div>
-
-                <div className="yt-up-next-list">
-                  {videos
-                    .filter((v) => v.id !== activeVideo.id)
-                    .map((v) => {
-                      const storageName = v.video_name || v.filename || `${v.id}.mp4`;
-                      return (
-                        <article
-                          key={v.id}
-                          className="yt-side-video-card"
-                          onClick={() => handlePlayVideo(v)}
-                        >
-                          <div className="yt-side-card-thumb">
-                            <img
-                              src={v.thumbnailUrl || `/broadcast/thumbnails/${v.id}.jpg`}
-                              alt={v.title}
-                              loading="lazy"
-                              onError={(e) => {
-                                e.target.style.display = "none";
-                              }}
-                            />
-                            <span className="yt-side-thumb-duration">{v.duration || "10:14"}</span>
-                          </div>
-                          <div className="yt-side-card-info">
-                            <h5 className="yt-side-card-title">{v.title}</h5>
-                            <span className="yt-side-card-storage">💾 {storageName}</span>
-                            <span className="yt-side-card-meta">{v.publishedAgo || v.publishedAt}</span>
-                          </div>
-                        </article>
-                      );
-                    })}
-                </div>
-              </aside>
             </div>
           )}
 
@@ -1160,18 +1078,8 @@ export default function NewsBulletinPlayer() {
                           <div className="yt-thumb-fallback-bg">
                             <Tv size={32} strokeWidth={1.5} color="rgba(255,255,255,0.3)" />
                           </div>
-
-                          {/* Top Badges on Thumbnail */}
-                          <div className="yt-thumb-top-badges">
-                            {isFirst ? (
-                              <span className="yt-pill-red-badge">🔴 LATEST</span>
-                            ) : (
-                              <span className="yt-pill-dark-badge">{v.badge || "BROADCAST"}</span>
-                            )}
-                          </div>
-
-                          {/* Duration Badge Bottom Right */}
-                          <div className="yt-thumb-duration-pill">{v.duration || "10:00"}</div>
+                          {/* Duration Badge Bottom Right (Dynamically Resolved) */}
+                          <VideoDurationBadge videoUrl={v.videoUrl} initialDuration={v.duration} />
 
                           {/* Hover Overlay with Red Play Button */}
                           <div className="yt-thumb-hover-overlay">
@@ -1187,12 +1095,6 @@ export default function NewsBulletinPlayer() {
                             <h4 className="yt-card-headline" title={v.title}>
                               {v.title}
                             </h4>
-
-                            {/* Storage File Name Badge */}
-                            <div className="yt-card-storage-name" title="Supabase Storage File">
-                              <span>💾 {storageFilename}</span>
-                            </div>
-
                             <div className="yt-card-metrics-row">
                               <span>{v.views || v.coverageBadge || "Full HD"}</span>
                               <span className="yt-sep-bullet">•</span>
