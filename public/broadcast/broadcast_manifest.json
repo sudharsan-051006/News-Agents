@@ -1,12 +1,13 @@
 {
   "version": "1.0",
-  "updated_at": "2026-11-28T13:23:23.964562+00:00",
+  "updated_at": "2026-11-29T00:58:03.188922+00:00",
   "cdn_base": "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos",
   "total_editions": 9,
   "editions": [
     {
       "id": "top25_headlines_latest",
       "filename": "top25_headlines_latest.mp4",
+      "video_name": "top25_headlines_latest.mp4",
       "categoryKey": "top25",
       "label": "Top 25 Daily News Bulletin (Latest Broadcast Edition)",
       "badge": "DAILY BROADCAST",
@@ -29,6 +30,7 @@
     {
       "id": "trending_headlines_latest",
       "filename": "trending_headlines_latest.mp4",
+      "video_name": "trending_headlines_latest.mp4",
       "categoryKey": "trending",
       "label": "Top Trending Stories Bulletin (Latest Broadcast Edition)",
       "badge": "TRENDING PULSE",
@@ -51,6 +53,7 @@
     {
       "id": "trending_headlines_2026-11-28_04-32PM",
       "filename": "trending_headlines_2026-11-28_04-32PM.mp4",
+      "video_name": "trending_headlines_2026-11-28_04-32PM.mp4",
       "categoryKey": "trending",
       "label": "Top Trending Stories Bulletin (2026-11-28 \u2022 04:32PM)",
       "badge": "TRENDING PULSE",
@@ -73,6 +76,7 @@
     {
       "id": "top25_headlines_2026-11-28_04-27PM",
       "filename": "top25_headlines_2026-11-28_04-27PM.mp4",
+      "video_name": "top25_headlines_2026-11-28_04-27PM.mp4",
       "categoryKey": "top25",
       "label": "Top 25 Daily News Bulletin (2026-11-28 \u2022 04:27PM)",
       "badge": "DAILY BROADCAST",
@@ -95,6 +99,7 @@
     {
       "id": "top25_headlines_2026-11-28_10-44AM",
       "filename": "top25_headlines_2026-11-28_10-44AM.mp4",
+      "video_name": "top25_headlines_2026-11-28_10-44AM.mp4",
       "categoryKey": "top25",
       "label": "Top 25 Daily News Bulletin (2026-11-28 \u2022 10:44AM)",
       "badge": "DAILY BROADCAST",
@@ -117,6 +122,7 @@
     {
       "id": "short_artificial_intelligence_can_t_2026-11-28_08-30AM",
       "filename": "short_artificial_intelligence_can_t_2026-11-28_08-30AM.mp4",
+      "video_name": "short_artificial_intelligence_can_t_2026-11-28_08-30AM.mp4",
       "categoryKey": "shorts",
       "label": "Artificial Intelligence Can T (2026-11-28 \u2022 08:30AM)",
       "badge": "60-SEC SPOTLIGHT",
@@ -139,6 +145,7 @@
     {
       "id": "short_ai_transformation_of_arabic_la_2026-11-28_08-25AM",
       "filename": "short_ai_transformation_of_arabic_la_2026-11-28_08-25AM.mp4",
+      "video_name": "short_ai_transformation_of_arabic_la_2026-11-28_08-25AM.mp4",
       "categoryKey": "shorts",
       "label": "Ai Transformation Of Arabic La (2026-11-28 \u2022 08:25AM)",
       "badge": "60-SEC SPOTLIGHT",
@@ -161,6 +168,7 @@
     {
       "id": "top25_headlines_2026-11-28_07-41AM",
       "filename": "top25_headlines_2026-11-28_07-41AM.mp4",
+      "video_name": "top25_headlines_2026-11-28_07-41AM.mp4",
       "categoryKey": "top25",
       "label": "Top 25 Daily News Bulletin (2026-11-28 \u2022 07:41AM)",
       "badge": "DAILY BROADCAST",
@@ -183,6 +191,7 @@
     {
       "id": "top5_headlines_latest",
       "filename": "top5_headlines_latest.mp4",
+      "video_name": "top5_headlines_latest.mp4",
       "categoryKey": "top25",
       "label": "Top 5 Quick Headlines (Latest Broadcast Edition)",
       "badge": "TOP 5 RECAP",
