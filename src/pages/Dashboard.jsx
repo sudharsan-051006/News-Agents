@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { clearResume, useResumeElementScroll, useResumeScroll, useResumeState } from "../utils/resumeState";
 import {
   Activity,
   Bookmark,
@@ -478,9 +479,9 @@ function StoryCard({ story, onOpen, saved, onToggleSave }) {
 }
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState("Trending Stories");
-  const [categoryView, setCategoryView] = useState("feed");
-  const [activeTopic, setActiveTopic] = useState("All Topics");
+  const [activeTab, setActiveTab] = useResumeState("tab", "Trending Stories");
+  const [categoryView, setCategoryView] = useResumeState("view", "feed");
+  const [activeTopic, setActiveTopic] = useResumeState("topic", "All Topics");
   const [search, setSearch] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
@@ -490,7 +491,9 @@ export default function Dashboard() {
   const [journals, setJournals] = useState([]);
   const [journalsLoading, setJournalsLoading] = useState(false);
   const [journalsError, setJournalsError] = useState("");
-  const [selectedStory, setSelectedStory] = useState(null);
+  const [selectedStory, setSelectedStory] = useResumeState("story", null);
+  const readerRef = useRef(null);
+  useResumeElementScroll(readerRef, selectedStory ? `reader:${selectedStory.id}` : null);
   const [feeds, setFeeds] = useState([]);
   const [storiesData, setStoriesData] = useState([]);
   const [publicCategories, setPublicCategories] = useState([]);
@@ -499,10 +502,10 @@ export default function Dashboard() {
   const [loadingStories, setLoadingStories] = useState(true);
   const [feedMessage, setFeedMessage] = useState("Loading your personalized news...");
   const [userEmail, setUserEmail] = useState("");
-  const [showAddMedia, setShowAddMedia] = useState(false);
-  const [mediaName, setMediaName] = useState("");
-  const [mediaUrl, setMediaUrl] = useState("");
-  const [mediaCategory, setMediaCategory] = useState("");
+  const [showAddMedia, setShowAddMedia] = useResumeState("addMedia:open", false);
+  const [mediaName, setMediaName] = useResumeState("addMedia:name", "");
+  const [mediaUrl, setMediaUrl] = useResumeState("addMedia:url", "");
+  const [mediaCategory, setMediaCategory] = useResumeState("addMedia:category", "");
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaError, setMediaError] = useState("");
   const [mediaSuccess, setMediaSuccess] = useState("");
@@ -534,7 +537,7 @@ export default function Dashboard() {
     const handleResize = () => checkChipsScroll();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, [trendsData, publicCategories, activeTab, checkChipsScroll]);
+  }, [trendsData, publicCategories, activeTab, categoryView, checkChipsScroll]);
 
   // Enable mouse wheel horizontal scrolling over chips
   useEffect(() => {
@@ -549,7 +552,7 @@ export default function Dashboard() {
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [checkChipsScroll]);
+  }, [categoryView, checkChipsScroll]);
 
   const handleChipsScroll = (direction) => {
     if (chipsScrollRef.current) {
@@ -864,7 +867,7 @@ export default function Dashboard() {
   const featuredStories = useMemo(() => stories.slice(0, 5), [stories]);
 
   // ---------- Pagination (10 cards per page) ----------
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useResumeState("page", 1);
   const storiesTopRef = useRef(null);
   const totalPages = Math.max(1, Math.ceil(stories.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -874,7 +877,16 @@ export default function Dashboard() {
   );
   const pageList = useMemo(() => getPageList(currentPage, totalPages), [currentPage, totalPages]);
   // Go back to page 1 whenever the tab, topic or search changes.
-  useEffect(() => { setPage(1); }, [activeTab, activeTopic, search]);
+  // Compare with the last filters, so the saved page is not reset on first load.
+  const filterKey = `${activeTab}|${activeTopic}|${search}`;
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
+    setPage(1);
+  }, [filterKey, setPage]);
+  // The Broadcast view restores its own scroll position inside the player.
+  useResumeScroll(categoryView === "broadcast" ? null : `dashboard:${categoryView}`, !loadingStories);
   const goToPage = (next) => {
     const target = Math.min(Math.max(1, next), totalPages);
     setPage(target);
@@ -1010,11 +1022,11 @@ export default function Dashboard() {
       setFeedMessage("Could not sign out. Please try again.");
       return;
     }
+    clearResume();
     window.location.assign("/login");
   }
 
   const topbarLabels = {
-    broadcast: "Broadcast",
     public: "Public Categories",
     manage: "Manage Categories",
     journals: "Journals",
@@ -1115,7 +1127,8 @@ export default function Dashboard() {
             )}
           </div>
         </div>
-        {/* Sub-bar: feed views + quick topic filters */}
+        {/* Sub-bar: feed views + quick topic filters (not shown on Broadcast) */}
+        {categoryView !== "broadcast" && (
         <div className="app-subbar">
           {categoryView === "feed" ? (
             <>
@@ -1178,22 +1191,15 @@ export default function Dashboard() {
                     );
                   })}
                 </div>
-                {canScrollChipsRight && (
-                  <button
-                    type="button"
-                    className="chips-scroll-btn right"
-                    onClick={() => handleChipsScroll("right")}
-                    aria-label="Scroll topics right"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                )}
               </div>
             </>
           ) : (
-            <div className="category-topbar-label">{topbarLabels[categoryView]}</div>
+            <div>
+              {/* <h2>{topbarLabels[categoryView] || "News Dashboard"}</h2> */}
+            </div>
           )}
         </div>
+        )}
       </header>
       <main className="dashboard-main">
         {categoryView === "journals" ? (
@@ -1659,7 +1665,7 @@ export default function Dashboard() {
         </div>
       )}
       {selectedStory && <div className="reader-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStory(null); }}>
-        <section className="article-reader" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+        <section ref={readerRef} className="article-reader" role="dialog" aria-modal="true" aria-labelledby="reader-title">
           <button type="button" className="reader-close icon-button" onClick={() => setSelectedStory(null)} aria-label="Close article"><X size={21} /></button>
           <img
             className="reader-image"

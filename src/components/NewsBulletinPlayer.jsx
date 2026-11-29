@@ -13,7 +13,6 @@ import {
   ThumbsDown,
   Share2,
   Bookmark,
-  Menu,
   Search,
   Bell,
   Sun,
@@ -37,6 +36,7 @@ import {
   getSavedBroadcasts,
 } from "../services/broadcastInteractionService";
 import { supabase } from "../supabaseClient";
+import { readResume, writeResume, useResumeState, useResumeScroll } from "../utils/resumeState";
 
 const CDN_BASE = "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos";
 
@@ -162,15 +162,15 @@ export default function NewsBulletinPlayer() {
   const [isLoadingVideos, setIsLoadingVideos] = useState(true);
 
   // View state: "home" shows available videos grid first, "watch" plays video as YouTube
-  const [activeView, setActiveView] = useState("home");
+  const [activeView, setActiveView] = useResumeState("player:view", "home");
   const [activeVideo, setActiveVideo] = useState(null);
 
   // Navigation & filters
-  const [activeSidebarNav, setActiveSidebarNav] = useState("all");
-  const [activeFilterChip, setActiveFilterChip] = useState("all");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [activeSidebarNav, setActiveSidebarNav] = useResumeState("player:nav", "all");
+  const [activeFilterChip, setActiveFilterChip] = useResumeState("player:filter", "all");
+  const [isSidebarOpen, setIsSidebarOpen] = useResumeState("player:sidebar", false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useResumeState("player:search", "");
 
   const handleSidebarItemClick = (navKey) => {
     setActiveSidebarNav(navKey);
@@ -199,7 +199,7 @@ export default function NewsBulletinPlayer() {
 
   // Comments & Comment Editing
   const [comments, setComments] = useState([]);
-  const [newCommentText, setNewCommentText] = useState("");
+  const [newCommentText, setNewCommentText] = useResumeState("player:comment", "");
   const [isCommenting, setIsCommenting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editingCommentText, setEditingCommentText] = useState("");
@@ -242,6 +242,28 @@ export default function NewsBulletinPlayer() {
     refreshSavedList();
   }, [currentUser]);
 
+  // Reopen the video from last time, otherwise fall back to the first one
+  const openLastVideo = (list) => {
+    if (list.length === 0) return;
+    const savedId = readResume("player:video", null);
+    const saved = list.find((v) => v.id === savedId);
+    if (!saved) setActiveView("home");
+    setActiveVideo(saved || list[0]);
+  };
+
+  useEffect(() => {
+    if (activeVideo?.id) writeResume("player:video", activeVideo.id);
+  }, [activeVideo?.id]);
+
+  // Remember the scroll position of the video list and of each watch page
+  useResumeScroll(
+    activeView === "watch" ? `player:watch:${activeVideo?.id}` : "player:home",
+    !isLoadingVideos && (activeView === "home" || Boolean(activeVideo))
+  );
+
+  // Playback position is stored per video and per published edition
+  const playbackKey = activeVideo ? `time:${activeVideo.id}:${activeVideo.publishedAt || ""}` : "";
+
   // DYNAMICALLY FETCH ALL VIDEOS COMPLETELY FROM SUPABASE STORAGE
   useEffect(() => {
     let isMounted = true;
@@ -262,10 +284,7 @@ export default function NewsBulletinPlayer() {
             thumbnailUrl: ed.thumbnailUrl,
           }));
           setVideos(loaded);
-          // Set first available video as default reference without forcing watch mode
-          if (loaded.length > 0 && !activeVideo) {
-            setActiveVideo(loaded[0]);
-          }
+          openLastVideo(loaded);
         }
       })
       .catch((err) => {
@@ -281,9 +300,7 @@ export default function NewsBulletinPlayer() {
                 thumbnailUrl: ed.thumbnailUrl,
               }));
               setVideos(loaded);
-              if (loaded.length > 0 && !activeVideo) {
-                setActiveVideo(loaded[0]);
-              }
+              openLastVideo(loaded);
             }
           })
           .catch((e) => console.error("Could not load Supabase storage video manifest:", e));
@@ -468,6 +485,10 @@ export default function NewsBulletinPlayer() {
     if (!videoRef.current) return;
     const time = videoRef.current.currentTime;
     setCurrentPlayTime(time);
+    // Skip the reset to 0 that happens while a video is (re)loading
+    if (videoRef.current.readyState >= 1 && time > 1) {
+      writeResume(playbackKey, Math.floor(time));
+    }
 
     if (timeline && timeline.length > 0) {
       const idx = timeline.findIndex(
@@ -602,35 +623,34 @@ export default function NewsBulletinPlayer() {
       {/* ============================================================== */}
       <header className="yt-navbar">
         <div className="yt-nav-left">
-          <button
-            type="button"
-            className="yt-icon-btn yt-hamburger"
-            onClick={() => setIsSidebarOpen((prev) => !prev)}
-            aria-label="Toggle sidebar"
-            title="Toggle sidebar"
-          >
-            <Menu size={20} />
-          </button>
-
-          {/* Clean Elinity Brand Logo - 3 horizontal bars monogram (NO YouTube Logo) */}
-          <div
-            className="elinity-brand-header-lockup"
-            onClick={() => {
-              setActiveView("home");
-              setActiveSidebarNav("all");
-              setActiveFilterChip("all");
-            }}
-            role="button"
-            tabIndex={0}
-            title="Elinity Broadcast Home"
-          >
+          {/* Brand lockup: the E symbol toggles the sidebar, "linity" goes home */}
+          <div className="elinity-brand-header-lockup">
             <span className="brand-name">
-              <span className="special-e" aria-label="E">
+              <button
+                type="button"
+                className="special-e elinity-menu-toggle"
+                onClick={() => setIsSidebarOpen((prev) => !prev)}
+                aria-label="Toggle sidebar"
+                aria-expanded={isSidebarOpen}
+                title="Toggle sidebar"
+              >
                 <span></span>
                 <span></span>
                 <span></span>
-              </span>
-              linity
+              </button>
+              <button
+                type="button"
+                className="elinity-home-link"
+                onClick={() => {
+                  setActiveView("home");
+                  setActiveSidebarNav("all");
+                  setActiveFilterChip("all");
+                }}
+                aria-label="Elinity Broadcast Home"
+                title="Elinity Broadcast Home"
+              >
+                
+              </button>
             </span>
           </div>
         </div>
@@ -791,63 +811,6 @@ export default function NewsBulletinPlayer() {
 
         {/* Main Content Area */}
         <main className="yt-main-content">
-          {/* Category Filter Chips Bar */}
-          <div className="yt-chip-bar-row">
-            <button
-              type="button"
-              className={`yt-filter-chip ${activeFilterChip === "all" ? "active" : ""}`}
-              onClick={() => {
-                setActiveFilterChip("all");
-                setActiveSidebarNav("all");
-              }}
-            >
-              All Videos ({videos.length})
-            </button>
-            <button
-              type="button"
-              className={`yt-filter-chip ${activeFilterChip === "top25" ? "active" : ""}`}
-              onClick={() => {
-                setActiveFilterChip("top25");
-                setActiveSidebarNav("top25");
-              }}
-            >
-              <Radio size={13} /> Top 25 Headlines
-            </button>
-
-            <button
-              type="button"
-              className={`yt-filter-chip ${activeFilterChip === "trending" ? "active" : ""}`}
-              onClick={() => {
-                setActiveFilterChip("trending");
-                setActiveSidebarNav("trending");
-              }}
-            >
-              <Flame size={13} /> Trending News
-            </button>
-
-            <button
-              type="button"
-              className={`yt-filter-chip ${activeFilterChip === "shorts" ? "active" : ""}`}
-              onClick={() => {
-                setActiveFilterChip("shorts");
-                setActiveSidebarNav("shorts");
-              }}
-            >
-              <Sparkles size={13} /> 60-Sec Shorts
-            </button>
-
-            <button
-              type="button"
-              className={`yt-filter-chip ${activeFilterChip === "saved" ? "active" : ""}`}
-              onClick={() => {
-                setActiveFilterChip("saved");
-                setActiveSidebarNav("saved");
-              }}
-            >
-              <Bookmark size={13} /> Saved ({savedBroadcasts.length})
-            </button>
-          </div>
-
           {/* ============================================================== */}
           {/* VIEW A: YOUTUBE WATCH VIEW (WHEN A VIDEO IS CLICKED TO PLAY)   */}
           {/* ============================================================== */}
@@ -867,9 +830,13 @@ export default function NewsBulletinPlayer() {
                       preload="metadata"
                       poster={activePoster || undefined}
                       onTimeUpdate={handleTimeUpdate}
+                      onEnded={() => writeResume(playbackKey, 0)}
                       onLoadedMetadata={(e) => {
                         const dur = e.target.duration;
                         if (dur && !isNaN(dur) && isFinite(dur)) {
+                          // Continue from last time, unless it was almost finished
+                          const resumeAt = readResume(playbackKey, 0);
+                          if (resumeAt > 1 && resumeAt < dur - 5) e.target.currentTime = resumeAt;
                           const formatted = formatTime(dur);
                           setActiveVideo((prev) => (prev ? { ...prev, duration: formatted, duration_seconds: dur } : prev));
                         }

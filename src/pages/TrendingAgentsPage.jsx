@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { rememberPage, useResumeScroll, useResumeState } from "../utils/resumeState";
 import { Link } from "react-router-dom";
 import {
   Cpu,
@@ -169,8 +170,10 @@ const PIPELINE_STAGES = [
 
 export default function TrendingAgentsPage() {
   const [copiedCmd, setCopiedCmd] = useState(null);
-  const [activeStage, setActiveStage] = useState(0);
-  const [isAutoplay, setIsAutoplay] = useState(true);
+  const [activeStage, setActiveStage] = useResumeState("trending:stage", 0);
+  const [isAutoplay, setIsAutoplay] = useResumeState("trending:autoplay", true);
+  useResumeScroll("page:trending", true);
+  useEffect(() => rememberPage("/how-trending-works"), []);
   const [isHovered, setIsHovered] = useState(false);
   const autoplayTimerRef = useRef(null);
 

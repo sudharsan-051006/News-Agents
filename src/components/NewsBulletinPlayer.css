@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .yt-root-app {
-  /* Height of the sticky site header above the player. Use 0px if it scrolls away. */
-  --app-header-height: 64px;
+  /* Height of the sticky site header above the player */
+  --app-header-height: 69px;
   /* Keep every z-index inside the player below the site header and its menus */
   position: relative;
   z-index: 0;
@@ -16,6 +16,13 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+}
+
+/* The site header is shorter on tablets and phones */
+@media (max-width: 900px) {
+  .yt-root-app {
+    --app-header-height: 56px;
+  }
 }
 
 /* Toast Notification */
@@ -1907,6 +1914,41 @@
 
 .elinity-brand-header-lockup .special-e span:nth-child(2) {
   width: 70%;
+}
+
+/* E symbol = sidebar toggle */
+.elinity-brand-header-lockup .elinity-menu-toggle {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Larger circular hover and tap area around the small symbol */
+.elinity-menu-toggle::before {
+  content: "";
+  position: absolute;
+  inset: -9px -3px;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+}
+
+.elinity-menu-toggle:hover::before {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.elinity-home-link {
+  /* sits above the toggle's tap area so clicks on the text still go home */
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
 
 .elinity-broadcast-tag {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { useNavigate } from "react-router-dom";
+import { clearResume, useResumeScroll, useResumeState } from "../utils/resumeState";
 import SpecularButton from "../components/SpecularButton";
 import FloatingLines from "../components/FloatingLines";
 import "../styles/Perferences.css";
@@ -17,8 +18,9 @@ function Preferences() {
   const [status, setStatus] = useState("");
   const [statusType, setStatusType] = useState("");
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("All");
+  const [searchQuery, setSearchQuery] = useResumeState("preferences:search", "");
+  const [activeCategory, setActiveCategory] = useResumeState("preferences:category", "All");
+  useResumeScroll("page:preferences", !loading);
 
   useEffect(() => {
     loadAll();
@@ -190,6 +192,7 @@ function Preferences() {
   const handleLogout = async () => {
     try {
       await supabase.auth.signOut();
+      clearResume();
       navigate("/login");
     } catch (error) {
       console.error("Logout error:", error);

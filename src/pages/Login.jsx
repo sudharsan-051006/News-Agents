@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient";
+import { lastPage } from "../utils/resumeState";
 import { useNavigate, Link } from "react-router-dom";
 import AuthWall from "../components/Authwall.jsx";
 import "../styles/Signup.css";
@@ -59,7 +60,7 @@ function Login() {
       if (error) {
         setError(error.message);
       } else {
-        navigate("/dashboard");
+        navigate(lastPage());
       }
     } catch (err) {
       console.error("Login failed:", err);

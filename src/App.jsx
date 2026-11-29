@@ -3,6 +3,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Preferences from "./pages/Preferences";
 import ProtectedRoute from "./components/ProtectedRoute";
+import GuestRoute from "./components/GuestRoute";
 import UpdatePassword from "./pages/UpdatePassword";
 import Dashboard from "./pages/Dashboard";
 import TrendingAgentsPage from "./pages/TrendingAgentsPage";
@@ -13,7 +14,14 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/login" />} />
-        <Route path="/login" element={<Login />} />
+        <Route
+          path="/login"
+          element={
+            <GuestRoute>
+              <Login />
+            </GuestRoute>
+          }
+        />
         <Route path="/signup" element={<Signup />} />
         <Route path="/updatepassword" element={<UpdatePassword />} />
         <Route path="/how-trending-works" element={<TrendingAgentsPage />} />

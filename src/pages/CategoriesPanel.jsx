@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useResumeState } from "../utils/resumeState";
 import { ArrowLeft, Check, ChevronDown, ExternalLink, FolderPlus, Globe2, Link2, LockKeyhole, Pencil, Plus, RefreshCw, Trash2, X, Search } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import "../styles/CategoriesPanel.css";
@@ -29,15 +30,15 @@ export default function CategoriesPanel({ mode = "manage", onBack, onCategorySel
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [visibility, setVisibility] = useState("private");
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [sourceName, setSourceName] = useState("");
-  const [sourceUrl, setSourceUrl] = useState("");
-  const [expandedCategory, setExpandedCategory] = useState("");
+  const [name, setName] = useResumeState("categories:name", "");
+  const [description, setDescription] = useResumeState("categories:description", "");
+  const [visibility, setVisibility] = useResumeState("categories:visibility", "private");
+  const [selectedCategory, setSelectedCategory] = useResumeState("categories:selectedCategory", "");
+  const [sourceName, setSourceName] = useResumeState("categories:sourceName", "");
+  const [sourceUrl, setSourceUrl] = useResumeState("categories:sourceUrl", "");
+  const [expandedCategory, setExpandedCategory] = useResumeState("categories:expandedCategory", "");
   const [selectedRss, setSelectedRss] = useState([]);
-  const [rssSearch, setRssSearch] = useState("");
+  const [rssSearch, setRssSearch] = useResumeState("categories:rssSearch", "");
   const [savingSelection, setSavingSelection] = useState(false);
   // Visibility (private <-> public) editing.
   const [visibilityBusyId, setVisibilityBusyId] = useState("");
@@ -65,7 +66,8 @@ export default function CategoriesPanel({ mode = "manage", onBack, onCategorySel
       const owned = own || [];
       setCategories(owned);
       setPublicCategories((pub || []).filter(c => c.owner_id !== auth.user.id));
-      if (!selectedCategory && owned[0]) setSelectedCategory(owned[0].id);
+      // Also replaces a remembered category that has since been deleted
+      if (!owned.some(c => c.id === selectedCategory)) setSelectedCategory(owned[0]?.id || "");
       const ids = [...new Set([...owned, ...(pub || [])].map(c => c.id))];
       if (ids.length) {
         const [{ data: links, error: linksError }, { data: categorizedFeeds, error: feedsError }] = await Promise.all([

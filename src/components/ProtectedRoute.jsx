@@ -1,17 +1,25 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { claimResume, rememberPage } from "../utils/resumeState";
 
 function ProtectedRoute({ children }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      // Must run before the page renders and reads its saved state
+      if (data.session) claimResume(data.session.user.id);
       setSession(data.session);
       setLoading(false);
     });
   }, []);
+
+  useEffect(() => {
+    if (session) rememberPage(pathname);
+  }, [session, pathname]);
 
   if (loading) {
     return <p style={{ textAlign: "center" }}>Loading...</p>;
