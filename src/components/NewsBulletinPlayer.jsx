@@ -91,8 +91,18 @@ export default function NewsBulletinPlayer() {
   // Navigation & filters
   const [activeSidebarNav, setActiveSidebarNav] = useState("all");
   const [activeFilterChip, setActiveFilterChip] = useState("all");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const handleSidebarItemClick = (navKey) => {
+    setActiveSidebarNav(navKey);
+    setActiveFilterChip(navKey);
+    setActiveView("home");
+    if (typeof window !== "undefined" && window.innerWidth <= 768) {
+      setIsSidebarOpen(false);
+    }
+  };
 
   // Timeline chapters
   const [timeline, setTimeline] = useState([]);
@@ -543,7 +553,6 @@ export default function NewsBulletinPlayer() {
               </span>
               linity
             </span>
-            <span className="elinity-broadcast-tag">Broadcast</span>
           </div>
         </div>
 
@@ -565,6 +574,17 @@ export default function NewsBulletinPlayer() {
 
         {/* Right Navigation */}
         <div className="yt-nav-right">
+          {/* Mobile Search Toggle Button */}
+          <button
+            type="button"
+            className="yt-icon-btn yt-mobile-search-toggle"
+            onClick={() => setIsMobileSearchOpen((prev) => !prev)}
+            aria-label="Search"
+            title="Search broadcast videos"
+          >
+            <Search size={18} />
+          </button>
+
           {activeView === "watch" && (
             <button
               type="button"
@@ -577,12 +597,42 @@ export default function NewsBulletinPlayer() {
             </button>
           )}
         </div>
+
+        {/* Mobile Search Overlay Bar */}
+        {isMobileSearchOpen && (
+          <div className="yt-mobile-search-overlay">
+            <input
+              type="text"
+              placeholder="Search broadcast videos, topics..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="yt-mob-search-close-btn"
+              onClick={() => setIsMobileSearchOpen(false)}
+              aria-label="Close search"
+            >
+              ✕
+            </button>
+          </div>
+        )}
       </header>
 
       {/* ============================================================== */}
       {/* 2. BODY LAYOUT: SIDEBAR + MAIN VIEW                            */}
       {/* ============================================================== */}
       <div className="yt-body-layout">
+        {/* Mobile Drawer Backdrop */}
+        {isSidebarOpen && (
+          <div
+            className="yt-mobile-backdrop"
+            onClick={() => setIsSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
         {/* Left Sidebar */}
         <aside className={`yt-sidebar ${isSidebarOpen ? "open" : "collapsed"}`}>
           <div className="yt-sidebar-inner">
@@ -590,11 +640,7 @@ export default function NewsBulletinPlayer() {
               <button
                 type="button"
                 className={`yt-side-item ${activeSidebarNav === "all" && activeView === "home" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveSidebarNav("all");
-                  setActiveFilterChip("all");
-                  setActiveView("home");
-                }}
+                onClick={() => handleSidebarItemClick("all")}
               >
                 <Home size={19} />
                 <span className="yt-side-label">Available Videos</span>
@@ -604,11 +650,7 @@ export default function NewsBulletinPlayer() {
               <button
                 type="button"
                 className={`yt-side-item ${activeSidebarNav === "top25" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveSidebarNav("top25");
-                  setActiveFilterChip("top25");
-                  setActiveView("home");
-                }}
+                onClick={() => handleSidebarItemClick("top25")}
               >
                 <Radio size={19} />
                 <span className="yt-side-label">Top 25 Headlines</span>
@@ -618,11 +660,7 @@ export default function NewsBulletinPlayer() {
               <button
                 type="button"
                 className={`yt-side-item ${activeSidebarNav === "trending" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveSidebarNav("trending");
-                  setActiveFilterChip("trending");
-                  setActiveView("home");
-                }}
+                onClick={() => handleSidebarItemClick("trending")}
               >
                 <Flame size={19} />
                 <span className="yt-side-label">Trending Stories</span>
@@ -632,11 +670,7 @@ export default function NewsBulletinPlayer() {
               <button
                 type="button"
                 className={`yt-side-item ${activeSidebarNav === "shorts" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveSidebarNav("shorts");
-                  setActiveFilterChip("shorts");
-                  setActiveView("home");
-                }}
+                onClick={() => handleSidebarItemClick("shorts")}
               >
                 <Sparkles size={19} />
                 <span className="yt-side-label">60-Sec Shorts</span>
@@ -646,11 +680,7 @@ export default function NewsBulletinPlayer() {
               <button
                 type="button"
                 className={`yt-side-item ${activeSidebarNav === "saved" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveSidebarNav("saved");
-                  setActiveFilterChip("saved");
-                  setActiveView("home");
-                }}
+                onClick={() => handleSidebarItemClick("saved")}
               >
                 <Bookmark size={19} />
                 <span className="yt-side-label">Saved</span>
@@ -1021,6 +1051,55 @@ export default function NewsBulletinPlayer() {
                 </section>
               </div>
 
+              {/* Right/Secondary Column: Up Next Broadcasts Queue (Desktop right, Mobile stacked) */}
+              <aside className="yt-watch-secondary-col" aria-label="Up Next Broadcasts">
+                <div className="yt-upnext-header">
+                  <div className="yt-upnext-title-row">
+                    <Tv size={16} color="#e50914" />
+                    <h4>Up Next Broadcasts</h4>
+                  </div>
+                  <span className="yt-upnext-badge">{videos.filter((v) => v.id !== activeVideo.id).length} Available</span>
+                </div>
+
+                <div className="yt-upnext-list">
+                  {videos
+                    .filter((v) => v.id !== activeVideo.id)
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="yt-upnext-card"
+                        onClick={() => handlePlayVideo(item)}
+                        role="button"
+                        tabIndex={0}
+                        title={`Play ${item.title}`}
+                      >
+                        <div className="yt-upnext-thumb-wrap">
+                          <img
+                            src={item.thumbnailUrl || `/broadcast/thumbnails/${item.id}.jpg`}
+                            alt={item.title}
+                            className="yt-upnext-thumb"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.target.style.display = "none";
+                            }}
+                          />
+                          <div className="yt-thumb-fallback-bg">
+                            <Tv size={20} color="rgba(255,255,255,0.3)" />
+                          </div>
+                          <VideoDurationBadge videoUrl={item.videoUrl} initialDuration={item.duration} />
+                        </div>
+                        <div className="yt-upnext-meta">
+                          <h5 className="yt-upnext-title" title={item.title}>
+                            {item.title}
+                          </h5>
+                          <span className="yt-upnext-badge-pill">{item.badge || "BROADCAST"}</span>
+                          <span className="yt-upnext-time">{item.publishedAgo || item.publishedAt}</span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </aside>
+
             </div>
           )}
 
@@ -1111,6 +1190,82 @@ export default function NewsBulletinPlayer() {
           )}
         </main>
       </div>
+
+      {/* ============================================================== */}
+      {/* 3. YOUTUBE MOBILE BOTTOM NAVIGATION BAR (<=768px ONLY)         */}
+      {/* ============================================================== */}
+      <nav className="yt-mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          type="button"
+          className={`yt-mob-nav-btn ${activeView === "home" && activeSidebarNav === "all" ? "active" : ""}`}
+          onClick={() => {
+            setActiveView("home");
+            setActiveSidebarNav("all");
+            setActiveFilterChip("all");
+            setIsSidebarOpen(false);
+          }}
+        >
+          <Home size={20} />
+          <span>Home</span>
+        </button>
+
+        <button
+          type="button"
+          className={`yt-mob-nav-btn ${activeSidebarNav === "top25" ? "active" : ""}`}
+          onClick={() => {
+            setActiveView("home");
+            setActiveSidebarNav("top25");
+            setActiveFilterChip("top25");
+            setIsSidebarOpen(false);
+          }}
+        >
+          <Radio size={20} />
+          <span>Top 25</span>
+        </button>
+
+        <button
+          type="button"
+          className={`yt-mob-nav-btn ${activeSidebarNav === "trending" ? "active" : ""}`}
+          onClick={() => {
+            setActiveView("home");
+            setActiveSidebarNav("trending");
+            setActiveFilterChip("trending");
+            setIsSidebarOpen(false);
+          }}
+        >
+          <Flame size={20} />
+          <span>Trending</span>
+        </button>
+
+        <button
+          type="button"
+          className={`yt-mob-nav-btn ${activeSidebarNav === "shorts" ? "active" : ""}`}
+          onClick={() => {
+            setActiveView("home");
+            setActiveSidebarNav("shorts");
+            setActiveFilterChip("shorts");
+            setIsSidebarOpen(false);
+          }}
+        >
+          <Sparkles size={20} />
+          <span>Shorts</span>
+        </button>
+
+        <button
+          type="button"
+          className={`yt-mob-nav-btn ${activeSidebarNav === "saved" ? "active" : ""}`}
+          onClick={() => {
+            setActiveView("home");
+            setActiveSidebarNav("saved");
+            setActiveFilterChip("saved");
+            setIsSidebarOpen(false);
+          }}
+        >
+          <Bookmark size={20} />
+          <span>Saved</span>
+          {savedBroadcasts.length > 0 && <span className="yt-mob-badge-dot" />}
+        </button>
+      </nav>
     </div>
   );
 }
