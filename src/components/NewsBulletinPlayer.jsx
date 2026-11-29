@@ -7,15 +7,12 @@ import {
   Clock,
   Layers,
   ExternalLink,
-  CheckCircle2,
   Tv,
   FileText,
-  Archive,
   ThumbsUp,
   ThumbsDown,
   Share2,
   Bookmark,
-  MoreHorizontal,
   MessageSquare,
   Send,
   Menu,
@@ -25,12 +22,23 @@ import {
   Moon,
   Zap,
   ChevronDown,
-  ChevronUp,
-  CornerDownRight,
+  Pencil,
+  Trash2,
   Home,
   Check,
 } from "lucide-react";
 import "./NewsBulletinPlayer.css";
+import {
+  getBroadcastInteractions,
+  toggleBroadcastLike,
+  postBroadcastComment,
+  editBroadcastComment,
+  recordBroadcastShare,
+  saveBroadcastToSupabase,
+  removeBroadcastFromSupabase,
+  getSavedBroadcasts,
+} from "../services/broadcastInteractionService";
+import { supabase } from "../supabaseClient";
 
 const CDN_BASE = "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos";
 
@@ -38,6 +46,7 @@ const CDN_BASE = "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/pub
 const SUPABASE_VIDEOS = {
   top25_latest: {
     id: "top25_latest",
+    video_name: "top25_headlines_latest.mp4",
     categoryKey: "top25",
     label: "Top 25 (Latest Edition)",
     badge: "🔴 LATEST BROADCAST",
@@ -60,6 +69,7 @@ const SUPABASE_VIDEOS = {
   },
   trending_latest: {
     id: "trending_latest",
+    video_name: "trending_headlines_latest.mp4",
     categoryKey: "trending",
     label: "Trending Stories",
     badge: "TRENDING NOW",
@@ -82,6 +92,7 @@ const SUPABASE_VIDEOS = {
   },
   top25_afternoon: {
     id: "top25_headlines_2026-11-28_04-27PM",
+    video_name: "top25_headlines_2026-11-28_04-27PM.mp4",
     categoryKey: "top25",
     label: "Top 25 (04:27 PM)",
     badge: "AFTERNOON BROADCAST",
@@ -104,6 +115,7 @@ const SUPABASE_VIDEOS = {
   },
   trending_afternoon: {
     id: "trending_headlines_2026-11-28_04-32PM",
+    video_name: "trending_headlines_2026-11-28_04-32PM.mp4",
     categoryKey: "trending",
     label: "Trending (04:32 PM)",
     badge: "TRENDING PULSE",
@@ -126,6 +138,7 @@ const SUPABASE_VIDEOS = {
   },
   top25_morning: {
     id: "top25_headlines_2026-11-28_10-44AM",
+    video_name: "top25_headlines_2026-11-28_10-44AM.mp4",
     categoryKey: "top25",
     label: "Top 25 (10:44 AM)",
     badge: "MORNING BROADCAST",
@@ -148,6 +161,7 @@ const SUPABASE_VIDEOS = {
   },
   spotlight_ai: {
     id: "short_artificial_intelligence_can_t_2026-11-28_08-30AM",
+    video_name: "short_artificial_intelligence_can_t_2026-11-28_08-30AM.mp4",
     categoryKey: "shorts",
     label: "AI Spotlight (60s)",
     badge: "60-SEC SHORT",
@@ -177,6 +191,7 @@ const SUPABASE_VIDEOS = {
   },
   spotlight_arabic: {
     id: "short_ai_transformation_of_arabic_la_2026-11-28_08-25AM",
+    video_name: "short_ai_transformation_of_arabic_la_2026-11-28_08-25AM.mp4",
     categoryKey: "shorts",
     label: "Arabic AI (60s)",
     badge: "60-SEC SHORT",
@@ -206,6 +221,7 @@ const SUPABASE_VIDEOS = {
   },
   top25_early: {
     id: "top25_headlines_2026-11-28_07-41AM",
+    video_name: "top25_headlines_2026-11-28_07-41AM.mp4",
     categoryKey: "top25",
     label: "Top 25 (07:41 AM)",
     badge: "DAWN EDITION",
@@ -228,6 +244,7 @@ const SUPABASE_VIDEOS = {
   },
   top5_express: {
     id: "top5_headlines_latest",
+    video_name: "top5_headlines_latest.mp4",
     categoryKey: "top25",
     label: "Top 5 Express",
     badge: "EXPRESS BRIEFING",
@@ -238,64 +255,24 @@ const SUPABASE_VIDEOS = {
     subtitle: "Rapid 5-Story World & Domestic Executive Snapshot",
     summary:
       "A concise, rapid-fire executive briefing highlighting the top 5 highest-priority stories of the day for quick consumption on mobile and desktop.",
-    coverageBadge: "5 Core Headlines",
-    duration: "02:15",
-    views: "14.1K views",
-    publishedAgo: "Latest Executive",
-    initialLikes: 730,
+    coverageBadge: "5 Rapid Headlines",
+    duration: "02:45",
+    views: "8.9K views",
+    publishedAgo: "Today, 07:30 AM",
+    initialLikes: 410,
     audioEngine: "Neural Voice Narration (en-IN)",
     resolution: "1080p 24fps Full HD",
-    edition: "Express Snapshot",
-    publishedAt: "Executive Edition",
+    edition: "Executive Express",
+    publishedAt: "Nov 28, 07:30 AM",
   },
 };
 
-// Initial community comments
-const INITIAL_COMMENTS = [
-  {
-    id: "c1",
-    author: "Dr. Alistair Vance",
-    handle: "@vance_geopolitics",
-    avatarBg: "#d41414",
-    avatarText: "A",
-    timeAgo: "2 hours ago",
-    content:
-      "The synthesized breakdown on the cross-border trade agreement in Segment #4 matches the official UN statements verbatim. The scannable verification QR is a fantastic innovation for AI journalism.",
-    likes: 142,
-    isLiked: false,
-  },
-  {
-    id: "c2",
-    author: "Maya Lin",
-    handle: "@mayalin_tech",
-    avatarBg: "#2563eb",
-    avatarText: "M",
-    timeAgo: "4 hours ago",
-    content:
-      "The 60-second incident spotlight on sovereign GCC compute clusters was spot on. Saudi and UAE sovereign wealth funds are scaling regional hyperscalers faster than Silicon Valley anticipated.",
-    likes: 89,
-    isLiked: false,
-  },
-  {
-    id: "c3",
-    author: "Devraj Sengupta",
-    handle: "@sengupta_briefs",
-    avatarBg: "#059669",
-    avatarText: "D",
-    timeAgo: "6 hours ago",
-    content:
-      "The neural speech cadence on NeerjaNeural has improved dramatically. The pronunciation of international names and defense pact abbreviations is completely natural.",
-    likes: 54,
-    isLiked: false,
-  },
-];
-
-function formatTime(seconds) {
-  if (isNaN(seconds) || seconds == null) return "00:00";
+const formatTime = (seconds) => {
+  if (isNaN(seconds) || seconds == null) return "0:00";
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+};
 
 export default function NewsBulletinPlayer() {
   const [videosCatalog, setVideosCatalog] = useState(SUPABASE_VIDEOS);
@@ -305,31 +282,66 @@ export default function NewsBulletinPlayer() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [timeline, setTimeline] = useState([]);
   const [loadingTimeline, setLoadingTimeline] = useState(false);
-  const [isSyncingManifest, setIsSyncingManifest] = useState(false);
   const [currentPlayTime, setCurrentPlayTime] = useState(0);
   const [activeChapterIndex, setActiveChapterIndex] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Interactive like / subscribe / save states
+  // Authenticated user
+  const [currentUser, setCurrentUser] = useState(null);
+
+  // Likes, shares, and saved state
   const [likesCount, setLikesCount] = useState(1420);
   const [hasLiked, setHasLiked] = useState(false);
   const [hasDisliked, setHasDisliked] = useState(false);
-  const [isSubscribed, setIsSubscribed] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
+  const [savedBroadcasts, setSavedBroadcasts] = useState([]);
   const [toastMessage, setToastMessage] = useState("");
 
-  // Comments state
-  const [comments, setComments] = useState(INITIAL_COMMENTS);
+  // Comments & Comment Editing
+  const [comments, setComments] = useState([]);
   const [newCommentText, setNewCommentText] = useState("");
   const [isCommenting, setIsCommenting] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editingCommentText, setEditingCommentText] = useState("");
 
   const videoRef = useRef(null);
   const theaterStageRef = useRef(null);
 
-  // Dynamically load live broadcast_manifest.json from Supabase Storage CDN
+  // Track auth state
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data?.user) setCurrentUser(data.user);
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user || null);
+    });
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const currentUsername =
+    currentUser?.user_metadata?.full_name ||
+    currentUser?.user_metadata?.name ||
+    currentUser?.email?.split("@")[0] ||
+    "You";
+
+  // Refresh saved broadcasts from Supabase table `saved_stories`
+  const refreshSavedList = async () => {
+    try {
+      const list = await getSavedBroadcasts(currentUser);
+      setSavedBroadcasts(list || []);
+    } catch (e) {
+      console.warn("Failed to load saved broadcasts:", e);
+    }
+  };
+
+  useEffect(() => {
+    refreshSavedList();
+  }, [currentUser]);
+
+  // Load live broadcast_manifest.json from Supabase Storage CDN
   useEffect(() => {
     let isMounted = true;
-    setIsSyncingManifest(true);
     const manifestUrl = `${CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
 
     fetch(manifestUrl)
@@ -345,6 +357,7 @@ export default function NewsBulletinPlayer() {
             remoteCatalog[ed.id] = {
               ...(existing || {}),
               ...ed,
+              video_name: ed.video_name || existing?.video_name || `${ed.id}.mp4`,
               fallbackChapters: existing?.fallbackChapters || [],
             };
           });
@@ -355,10 +368,7 @@ export default function NewsBulletinPlayer() {
         }
       })
       .catch((err) => {
-        console.warn("Using verified embedded broadcast catalog:", err);
-      })
-      .finally(() => {
-        if (isMounted) setIsSyncingManifest(false);
+        console.warn("Using embedded broadcast catalog:", err);
       });
 
     return () => {
@@ -371,14 +381,38 @@ export default function NewsBulletinPlayer() {
     Object.values(videosCatalog)[0] ||
     SUPABASE_VIDEOS.top25_latest;
 
-  // Sync likes count with active bulletin
-  useEffect(() => {
-    setLikesCount(currentBulletin.initialLikes || 1200);
-    setHasLiked(false);
-    setHasDisliked(false);
-  }, [activeVideoKey, currentBulletin.initialLikes]);
+  const currentVideoName = currentBulletin.video_name || `${currentBulletin.id}.mp4`;
 
-  // Load timeline chapters for the selected video
+  const isCurrentVideoSaved = savedBroadcasts.some(
+    (b) => b.video_id === currentBulletin.id || b.id === `broadcast_${currentBulletin.id}`
+  );
+
+  // Load interactions (likes, comments) for active bulletin
+  useEffect(() => {
+    let isMounted = true;
+    getBroadcastInteractions(currentBulletin.id, currentVideoName, currentUser)
+      .then((data) => {
+        if (isMounted && data) {
+          setLikesCount(data.likes_count || currentBulletin.initialLikes || 1420);
+          setHasLiked(Boolean(data.has_liked));
+          setHasDisliked(Boolean(data.has_disliked));
+          setComments(Array.isArray(data.comments) ? data.comments : []);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setLikesCount(currentBulletin.initialLikes || 1420);
+          setHasLiked(false);
+          setHasDisliked(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeVideoKey, currentVideoName, currentUser]);
+
+  // Load timeline chapters for selected video
   useEffect(() => {
     let isMounted = true;
 
@@ -396,7 +430,7 @@ export default function NewsBulletinPlayer() {
           }
         })
         .catch((err) => {
-          console.warn("Could not load timeline JSON from Supabase CDN:", err);
+          console.warn("Timeline JSON unavailable:", err);
           if (isMounted) {
             setTimeline(currentBulletin.fallbackChapters || []);
             setLoadingTimeline(false);
@@ -430,6 +464,7 @@ export default function NewsBulletinPlayer() {
     setActiveVideoKey(videoKey);
     setCurrentPlayTime(0);
     setActiveChapterIndex(null);
+    setEditingCommentId(null);
     if (videoRef.current) {
       videoRef.current.load();
       videoRef.current.play().catch(() => {});
@@ -439,15 +474,19 @@ export default function NewsBulletinPlayer() {
     }
   };
 
-  const handleLikeToggle = () => {
-    if (hasLiked) {
-      setHasLiked(false);
-      setLikesCount((prev) => prev - 1);
-    } else {
-      setHasLiked(true);
-      setLikesCount((prev) => prev + 1);
-      if (hasDisliked) setHasDisliked(false);
-    }
+  // Like Toggle (persisted to Supabase / Backend with username)
+  const handleLikeToggle = async () => {
+    const newLiked = !hasLiked;
+    setHasLiked(newLiked);
+    setLikesCount((prev) => (newLiked ? prev + 1 : Math.max(0, prev - 1)));
+    if (hasDisliked && newLiked) setHasDisliked(false);
+
+    await toggleBroadcastLike(
+      currentBulletin.id,
+      currentVideoName,
+      currentUser,
+      newLiked
+    );
   };
 
   const handleDislikeToggle = () => {
@@ -457,28 +496,34 @@ export default function NewsBulletinPlayer() {
       setHasDisliked(true);
       if (hasLiked) {
         setHasLiked(false);
-        setLikesCount((prev) => prev - 1);
+        setLikesCount((prev) => Math.max(0, prev - 1));
+        toggleBroadcastLike(currentBulletin.id, currentVideoName, currentUser, false);
       }
     }
   };
 
+  // Share (persisted and link copied)
   const handleShare = () => {
+    recordBroadcastShare(currentBulletin.id, currentVideoName, currentUser);
     if (navigator.clipboard) {
       navigator.clipboard.writeText(window.location.href);
-      showToast("Link copied to clipboard!");
+      showToast("Broadcast link copied to clipboard!");
     } else {
-      showToast("Link ready to share!");
+      showToast("Broadcast link ready to share!");
     }
   };
 
-  const handleSaveToggle = () => {
-    setIsSaved((prev) => !prev);
-    showToast(isSaved ? "Removed from Saved Broadcasts" : "Saved to your library!");
-  };
-
-  const handleSubscribeToggle = () => {
-    setIsSubscribed((prev) => !prev);
-    showToast(isSubscribed ? "Unsubscribed from Elinity Intelligence" : "Subscribed with notifications!");
+  // Save to Supabase Table `saved_stories` (with video_name in storage)
+  const handleSaveToggle = async () => {
+    if (isCurrentVideoSaved) {
+      await removeBroadcastFromSupabase(currentBulletin.id, currentUser);
+      await refreshSavedList();
+      showToast(`Removed from Saved Broadcasts`);
+    } else {
+      const saved = await saveBroadcastToSupabase(currentBulletin, currentUser);
+      await refreshSavedList();
+      showToast(`Saved to Supabase! (Storage: ${saved.video_name})`);
+    }
   };
 
   const handleSeek = (startTime) => {
@@ -506,36 +551,76 @@ export default function NewsBulletinPlayer() {
     }
   };
 
-  const handleAddComment = (e) => {
+  // Add Comment (with username)
+  const handleAddComment = async (e) => {
     e.preventDefault();
     if (!newCommentText.trim()) return;
 
-    const newComment = {
-      id: `c_${Date.now()}`,
-      author: "You",
-      handle: "@current_user",
-      avatarBg: "#e50914",
-      avatarText: "Y",
-      timeAgo: "Just now",
-      content: newCommentText.trim(),
-      likes: 0,
-      isLiked: false,
-    };
+    const added = await postBroadcastComment(
+      currentBulletin.id,
+      currentVideoName,
+      currentUser,
+      newCommentText.trim()
+    );
 
-    setComments([newComment, ...comments]);
+    setComments([added, ...comments]);
     setNewCommentText("");
     setIsCommenting(false);
     showToast("Comment posted!");
+  };
+
+  // Start Editing a Comment
+  const handleStartEdit = (comment) => {
+    setEditingCommentId(comment.id);
+    setEditingCommentText(comment.content);
+  };
+
+  // Save Edited Comment (persisted to Supabase / Backend)
+  const handleSaveEdit = async (commentId) => {
+    if (!editingCommentText.trim()) return;
+    const textToSave = editingCommentText.trim();
+
+    setComments((prev) =>
+      prev.map((c) =>
+        c.id === commentId
+          ? {
+              ...c,
+              content: textToSave,
+              is_edited: true,
+              updated_at: new Date().toISOString(),
+            }
+          : c
+      )
+    );
+
+    setEditingCommentId(null);
+    setEditingCommentText("");
+
+    await editBroadcastComment(
+      currentBulletin.id,
+      currentVideoName,
+      currentUser,
+      commentId,
+      textToSave
+    );
+    showToast("Comment updated successfully!");
+  };
+
+  // Cancel Comment Edit
+  const handleCancelEdit = () => {
+    setEditingCommentId(null);
+    setEditingCommentText("");
   };
 
   const toggleCommentLike = (commentId) => {
     setComments((prev) =>
       prev.map((c) => {
         if (c.id === commentId) {
+          const isLikedNow = !c.isLiked;
           return {
             ...c,
-            isLiked: !c.isLiked,
-            likes: c.isLiked ? c.likes - 1 : c.likes + 1,
+            isLiked: isLikedNow,
+            likes: isLikedNow ? (c.likes || 0) + 1 : Math.max(0, (c.likes || 1) - 1),
           };
         }
         return c;
@@ -543,26 +628,29 @@ export default function NewsBulletinPlayer() {
     );
   };
 
-  // Convert catalog to ordered list (LATEST NEWS FIRST)
+  // Video List ordered latest first
   const allVideoList = Object.values(videosCatalog);
 
-  // Filter based on active Sidebar category + Filter chip + Search query
+  // Category filter
   const effectiveCategory = activeSidebarNav !== "all" ? activeSidebarNav : activeFilterChip;
 
   const filteredVideos = allVideoList.filter((v) => {
-    // Category check
+    // If "saved" view is active: show only videos saved in Supabase
+    if (effectiveCategory === "saved") {
+      return savedBroadcasts.some((b) => b.video_id === v.id || b.id === `broadcast_${v.id}`);
+    }
+
     let matchesCategory = true;
     if (effectiveCategory === "top25") {
       matchesCategory = v.categoryKey === "top25";
     } else if (effectiveCategory === "trending") {
       matchesCategory = v.categoryKey === "trending";
-    } else if (effectiveCategory === "shorts" || effectiveCategory === "spotlight") {
-      matchesCategory = v.categoryKey === "shorts" || v.categoryKey === "spotlight";
+    } else if (effectiveCategory === "shorts") {
+      matchesCategory = v.categoryKey === "shorts";
     } else if (effectiveCategory === "latest") {
       matchesCategory = v.id.includes("latest") || v.publishedAgo?.includes("Today");
     }
 
-    // Search query check
     let matchesSearch = true;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -650,8 +738,8 @@ export default function NewsBulletinPlayer() {
             <span className="yt-notification-dot">3</span>
           </button>
 
-          <div className="yt-profile-avatar" title="Elinity Intelligence Desk">
-            <span>E</span>
+          <div className="yt-profile-avatar" title={`User: ${currentUsername}`}>
+            <span>{currentUsername.charAt(0).toUpperCase()}</span>
           </div>
         </div>
       </header>
@@ -661,7 +749,7 @@ export default function NewsBulletinPlayer() {
       {/* ============================================================== */}
       <div className="yt-body-layout">
         {/* ============================================================== */}
-        {/* YOUTUBE LEFT SIDEBAR                                           */}
+        {/* YOUTUBE LEFT SIDEBAR (CLEAN: NO CHANNELS)                      */}
         {/* ============================================================== */}
         <aside className={`yt-sidebar ${isSidebarOpen ? "open" : "collapsed"}`}>
           <div className="yt-sidebar-inner">
@@ -718,11 +806,25 @@ export default function NewsBulletinPlayer() {
                 <span className="yt-side-label">60-Sec Shorts</span>
                 <span className="yt-side-tag-pill shorts">60s</span>
               </button>
+
+              {/* Saved Broadcasts in Supabase Section */}
+              <button
+                type="button"
+                className={`yt-side-item ${activeSidebarNav === "saved" ? "active" : ""}`}
+                onClick={() => {
+                  setActiveSidebarNav("saved");
+                  setActiveFilterChip("saved");
+                }}
+              >
+                <Bookmark size={19} />
+                <span className="yt-side-label">Saved Broadcasts</span>
+                <span className="yt-side-tag-pill saved">{savedBroadcasts.length}</span>
+              </button>
             </div>
 
             <div className="yt-side-divider" />
 
-            {/* Editions & Desks */}
+            {/* Broadcast Editions */}
             <div className="yt-sidebar-group">
               <h4 className="yt-side-group-heading">Broadcast Editions</h4>
 
@@ -733,6 +835,15 @@ export default function NewsBulletinPlayer() {
               >
                 <Zap size={18} />
                 <span className="yt-side-label">Latest Evening Bulletin</span>
+              </button>
+
+              <button
+                type="button"
+                className="yt-side-item"
+                onClick={() => handleVideoSelect("top25_headlines_2026-11-28_04-27PM")}
+              >
+                <Clock size={18} />
+                <span className="yt-side-label">Afternoon Edition (04:27 PM)</span>
               </button>
 
               <button
@@ -765,38 +876,15 @@ export default function NewsBulletinPlayer() {
 
             <div className="yt-side-divider" />
 
-            {/* Verified Sources / Subscriptions */}
-            <div className="yt-sidebar-group">
-              <h4 className="yt-side-group-heading">Verified Feeds</h4>
-              <div className="yt-side-feed-item">
-                <span className="yt-feed-dot un" />
-                <span className="yt-side-label">UN News Wire</span>
-              </div>
-              <div className="yt-side-feed-item">
-                <span className="yt-feed-dot diplomat" />
-                <span className="yt-side-label">The Diplomat Desk</span>
-              </div>
-              <div className="yt-side-feed-item">
-                <span className="yt-feed-dot silicon" />
-                <span className="yt-side-label">Semiconductor Index</span>
-              </div>
-              <div className="yt-side-feed-item">
-                <span className="yt-feed-dot neon" />
-                <span className="yt-side-label">Neon Trends Cluster</span>
-              </div>
-            </div>
-
-            <div className="yt-side-divider" />
-
             <div className="yt-side-footer-meta">
               <p>© {new Date().getFullYear()} Elinity Intelligence Network.</p>
-              <p>Multi-Agent AI News Broadcast Platform.</p>
+              <p>Automated Multi-Agent AI Broadcast.</p>
             </div>
           </div>
         </aside>
 
         {/* ============================================================== */}
-        {/* MAIN YOUTUBE VIEWPORT CONTENT                                 */}
+        {/* MAIN VIEWPORT CONTENT                                          */}
         {/* ============================================================== */}
         <main className="yt-main-content">
           {/* YouTube Category Filter Chips */}
@@ -852,6 +940,17 @@ export default function NewsBulletinPlayer() {
             >
               <Sparkles size={13} /> 60-Sec Shorts
             </button>
+
+            <button
+              type="button"
+              className={`yt-filter-chip ${activeFilterChip === "saved" ? "active" : ""}`}
+              onClick={() => {
+                setActiveFilterChip("saved");
+                setActiveSidebarNav("saved");
+              }}
+            >
+              <Bookmark size={13} /> Saved in Supabase ({savedBroadcasts.length})
+            </button>
           </div>
 
           {/* ============================================================== */}
@@ -874,48 +973,31 @@ export default function NewsBulletinPlayer() {
               </video>
             </div>
 
-            {/* Video Details Header */}
+            {/* Video Details Header (CLEAN UI: NO CHANNELS, NO SUBSCRIPTIONS) */}
             <div className="yt-video-meta-box">
               <div className="yt-video-tags-row">
                 <span className="yt-tag-pill">{currentBulletin.badge}</span>
                 <span className="yt-tag-hd">1080p 24fps HD</span>
                 <span className="yt-tag-time">{currentBulletin.duration || "10:14"}</span>
+                <span className="yt-storage-filename-pill" title="Exact Video File in Supabase Storage">
+                  💾 Storage: {currentVideoName}
+                </span>
               </div>
 
               <h2 className="yt-video-title-heading">{currentBulletin.title}</h2>
 
-              {/* YouTube Channel Row & Action Buttons */}
-              <div className="yt-channel-action-bar">
-                {/* Channel Byline (Left) */}
+              {/* Clean Action Bar: Likes, Dislike, Share, Save */}
+              <div className="yt-channel-action-bar clean-no-channels">
                 <div className="yt-channel-left-col">
-                  <div className="yt-channel-avatar-icon">
-                    <span>E</span>
-                  </div>
                   <div className="yt-channel-text-group">
-                    <div className="yt-channel-title-check">
-                      <span className="yt-channel-bold-name">Elinity Intelligence</span>
-                      <CheckCircle2 size={14} className="yt-channel-check" />
-                    </div>
-                    <span className="yt-subscriber-count">24.8K subscribers</span>
+                    <span className="yt-edition-bold-tag">{currentBulletin.edition || "AI News Broadcast"}</span>
+                    <span className="yt-published-subtext">
+                      {currentBulletin.publishedAgo || currentBulletin.publishedAt}
+                    </span>
                   </div>
-
-                  <button
-                    type="button"
-                    className={`yt-subscribe-btn ${isSubscribed ? "subscribed" : ""}`}
-                    onClick={handleSubscribeToggle}
-                  >
-                    {isSubscribed ? (
-                      <>
-                        <Check size={14} />
-                        <span>Subscribed</span>
-                      </>
-                    ) : (
-                      <span>Subscribe</span>
-                    )}
-                  </button>
                 </div>
 
-                {/* YouTube Action Buttons: Like, Dislike, Share, Save (Right) */}
+                {/* Right Action Buttons */}
                 <div className="yt-actions-right-col">
                   {/* Like & Dislike Pill */}
                   <div className="yt-like-dislike-pill">
@@ -923,7 +1005,7 @@ export default function NewsBulletinPlayer() {
                       type="button"
                       className={`yt-like-btn ${hasLiked ? "active" : ""}`}
                       onClick={handleLikeToggle}
-                      title="I like this broadcast"
+                      title={`Like broadcast as ${currentUsername}`}
                     >
                       <ThumbsUp size={16} fill={hasLiked ? "currentColor" : "none"} />
                       <span>{likesCount.toLocaleString()}</span>
@@ -944,21 +1026,21 @@ export default function NewsBulletinPlayer() {
                     type="button"
                     className="yt-action-pill-btn"
                     onClick={handleShare}
-                    title="Share this broadcast"
+                    title="Share this broadcast link"
                   >
                     <Share2 size={16} />
                     <span>Share</span>
                   </button>
 
-                  {/* Save / Bookmark Button */}
+                  {/* Save to Supabase Table `saved_stories` */}
                   <button
                     type="button"
-                    className={`yt-action-pill-btn ${isSaved ? "active" : ""}`}
+                    className={`yt-action-pill-btn ${isCurrentVideoSaved ? "active" : ""}`}
                     onClick={handleSaveToggle}
-                    title="Save to library"
+                    title={isCurrentVideoSaved ? "Remove from Supabase Saved Stories" : "Save to Supabase Saved Stories with storage filename"}
                   >
-                    <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} />
-                    <span>{isSaved ? "Saved" : "Save"}</span>
+                    <Bookmark size={16} fill={isCurrentVideoSaved ? "currentColor" : "none"} />
+                    <span>{isCurrentVideoSaved ? "Saved" : "Save"}</span>
                   </button>
 
                   {currentBulletin.reportUrl && (
@@ -976,7 +1058,7 @@ export default function NewsBulletinPlayer() {
                 </div>
               </div>
 
-              {/* YouTube Description Box */}
+              {/* Description Box */}
               <div className="yt-description-box">
                 <div className="yt-desc-header">
                   <strong>{currentBulletin.views || "24.5K views"}</strong>
@@ -991,12 +1073,12 @@ export default function NewsBulletinPlayer() {
                   <span className="yt-dot-sep">•</span>
                   <span>Audio Language: en-IN</span>
                   <span className="yt-dot-sep">•</span>
-                  <span>On-Screen Citations & QR Verification</span>
+                  <span>Supabase Storage Object: {currentVideoName}</span>
                 </div>
               </div>
             </div>
 
-            {/* Interactive Story Timeline Chapters (YouTube Video Chapters) */}
+            {/* Interactive Story Timeline Chapters */}
             <div className="yt-chapters-container">
               <div className="yt-chapters-heading-row">
                 <div className="yt-chapters-title-left">
@@ -1070,7 +1152,7 @@ export default function NewsBulletinPlayer() {
             </div>
 
             {/* ============================================================== */}
-            {/* YOUTUBE COMMENTS SECTION                                       */}
+            {/* YOUTUBE COMMENTS SECTION (WITH EDITING & USERNAME PERSISTENCE)  */}
             {/* ============================================================== */}
             <div className="yt-comments-section">
               <div className="yt-comments-header">
@@ -1083,15 +1165,15 @@ export default function NewsBulletinPlayer() {
                 </div>
               </div>
 
-              {/* Add Comment Input Row */}
+              {/* Add Comment Input Form */}
               <form className="yt-add-comment-box" onSubmit={handleAddComment}>
                 <div className="yt-comment-avatar current">
-                  <span>Y</span>
+                  <span>{currentUsername.charAt(0).toUpperCase()}</span>
                 </div>
                 <div className="yt-comment-input-wrap">
                   <input
                     type="text"
-                    placeholder="Add a comment to this broadcast..."
+                    placeholder={`Comment as ${currentUsername}...`}
                     value={newCommentText}
                     onChange={(e) => {
                       setNewCommentText(e.target.value);
@@ -1126,133 +1208,211 @@ export default function NewsBulletinPlayer() {
 
               {/* Comments List */}
               <div className="yt-comments-list">
-                {comments.map((c) => (
-                  <div key={c.id} className="yt-comment-item">
-                    <div
-                      className="yt-comment-avatar"
-                      style={{ background: c.avatarBg || "#e50914" }}
-                    >
-                      <span>{c.avatarText || c.author[0]}</span>
-                    </div>
-
-                    <div className="yt-comment-body">
-                      <div className="yt-comment-author-row">
-                        <span className="yt-comment-author-name">{c.author}</span>
-                        <span className="yt-comment-handle">{c.handle}</span>
-                        <span className="yt-comment-time">{c.timeAgo}</span>
-                      </div>
-
-                      <p className="yt-comment-text">{c.content}</p>
-
-                      <div className="yt-comment-interact-row">
-                        <button
-                          type="button"
-                          className={`yt-comment-like-btn ${c.isLiked ? "liked" : ""}`}
-                          onClick={() => toggleCommentLike(c.id)}
-                        >
-                          <ThumbsUp size={13} fill={c.isLiked ? "currentColor" : "none"} />
-                          <span>{c.likes > 0 ? c.likes : ""}</span>
-                        </button>
-                        <button type="button" className="yt-comment-dislike-btn">
-                          <ThumbsDown size={13} />
-                        </button>
-                        <button type="button" className="yt-comment-reply-btn">
-                          Reply
-                        </button>
-                      </div>
-                    </div>
+                {comments.length === 0 ? (
+                  <div className="yt-empty-comments">
+                    <span>No comments yet. Start the conversation as {currentUsername}!</span>
                   </div>
-                ))}
+                ) : (
+                  comments.map((c) => {
+                    const isEditing = editingCommentId === c.id;
+                    const isOwner =
+                      c.user_id === currentUser?.id ||
+                      c.author === currentUsername ||
+                      currentUsername === "You";
+
+                    return (
+                      <div key={c.id} className="yt-comment-item">
+                        <div
+                          className="yt-comment-avatar"
+                          style={{ background: c.avatarBg || "#e50914" }}
+                        >
+                          <span>{c.avatarText || (c.author ? c.author[0].toUpperCase() : "U")}</span>
+                        </div>
+
+                        <div className="yt-comment-body">
+                          <div className="yt-comment-author-row">
+                            <span className="yt-comment-author-name">{c.author || "Viewer"}</span>
+                            <span className="yt-comment-handle">{c.handle || "@viewer"}</span>
+                            <span className="yt-comment-time">{c.timeAgo || "Recently"}</span>
+                            {c.is_edited && <span className="yt-comment-edited-badge">(edited)</span>}
+                          </div>
+
+                          {isEditing ? (
+                            /* INLINE COMMENT EDIT FORM */
+                            <div className="yt-comment-edit-box">
+                              <textarea
+                                value={editingCommentText}
+                                onChange={(e) => setEditingCommentText(e.target.value)}
+                                className="yt-comment-edit-textarea"
+                                rows={2}
+                              />
+                              <div className="yt-comment-edit-actions">
+                                <button
+                                  type="button"
+                                  className="yt-comment-cancel-btn"
+                                  onClick={handleCancelEdit}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  className="yt-comment-submit-btn"
+                                  onClick={() => handleSaveEdit(c.id)}
+                                  disabled={!editingCommentText.trim()}
+                                >
+                                  Save Edit
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="yt-comment-text">{c.content}</p>
+                          )}
+
+                          <div className="yt-comment-interact-row">
+                            <button
+                              type="button"
+                              className={`yt-comment-like-btn ${c.isLiked ? "liked" : ""}`}
+                              onClick={() => toggleCommentLike(c.id)}
+                              title="Like comment"
+                            >
+                              <ThumbsUp size={13} fill={c.isLiked ? "currentColor" : "none"} />
+                              <span>{c.likes > 0 ? c.likes : ""}</span>
+                            </button>
+                            <button type="button" className="yt-comment-dislike-btn" title="Dislike">
+                              <ThumbsDown size={13} />
+                            </button>
+
+                            {/* EDIT BUTTON (for user's comments) */}
+                            {isOwner && !isEditing && (
+                              <button
+                                type="button"
+                                className="yt-comment-action-link"
+                                onClick={() => handleStartEdit(c)}
+                                title="Edit comment"
+                              >
+                                <Pencil size={12} />
+                                <span>Edit</span>
+                              </button>
+                            )}
+
+                            <button type="button" className="yt-comment-reply-btn">
+                              Reply
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </section>
 
           {/* ============================================================== */}
-          {/* YOUTUBE HOMEPAGE VIDEO CARDS GRID (LATEST NEWS FIRST)          */}
+          {/* YOUTUBE VIDEO GRID (LATEST NEWS FIRST)                         */}
           {/* ============================================================== */}
           <section className="yt-video-feed-section" aria-label="Broadcast Library Feed">
             <div className="yt-feed-section-header">
               <div className="yt-feed-heading-left">
                 <Radio size={20} color="#e50914" />
-                <h3 className="yt-feed-title">Latest Video Broadcasts</h3>
+                <h3 className="yt-feed-title">
+                  {effectiveCategory === "saved"
+                    ? "Saved Broadcasts (From Supabase Storage)"
+                    : "Latest Video Broadcasts"}
+                </h3>
                 <span className="yt-feed-pill-badge">{filteredVideos.length} Videos</span>
               </div>
               <span className="yt-feed-sort-hint">⚡ Latest News Appears First</span>
             </div>
 
-            <div className="yt-cards-grid">
-              {filteredVideos.map((v, index) => {
-                const isPlaying = v.id === activeVideoKey;
-                const isFirst = index === 0;
+            {filteredVideos.length === 0 ? (
+              <div className="yt-empty-feed-state">
+                <Bookmark size={36} color="#666" />
+                <h4>No saved broadcasts in your library yet</h4>
+                <p>Click the Save button on any broadcast video to persist it here with its Supabase Storage file.</p>
+                <button
+                  type="button"
+                  className="yt-reset-filter-btn"
+                  onClick={() => {
+                    setActiveFilterChip("all");
+                    setActiveSidebarNav("all");
+                  }}
+                >
+                  View All Broadcasts
+                </button>
+              </div>
+            ) : (
+              <div className="yt-cards-grid">
+                {filteredVideos.map((v, index) => {
+                  const isPlaying = v.id === activeVideoKey;
+                  const isFirst = index === 0 && effectiveCategory !== "saved";
+                  const storageFilename = v.video_name || `${v.id}.mp4`;
 
-                return (
-                  <article
-                    key={v.id}
-                    className={`yt-video-card-item ${isPlaying ? "watching-active" : ""}`}
-                    onClick={() => handleVideoSelect(v.id)}
-                  >
-                    {/* 16:9 Thumbnail Area */}
-                    <div className="yt-card-thumb-container">
-                      <img
-                        src={v.thumbnailUrl || `/broadcast/thumbnails/${v.id}.jpg`}
-                        alt={v.title}
-                        className="yt-thumb-photo"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.target.style.display = "none";
-                        }}
-                      />
-                      <div className="yt-thumb-fallback-bg">
-                        <Tv size={32} strokeWidth={1.5} color="rgba(255,255,255,0.3)" />
-                      </div>
-
-                      {/* Top Badges on Thumbnail */}
-                      <div className="yt-thumb-top-badges">
-                        {isFirst ? (
-                          <span className="yt-pill-red-badge">🔴 LATEST</span>
-                        ) : (
-                          <span className="yt-pill-dark-badge">{v.badge}</span>
-                        )}
-                      </div>
-
-                      {/* Duration Badge Bottom Right */}
-                      <div className="yt-thumb-duration-pill">{v.duration || "10:00"}</div>
-
-                      {/* Hover Overlay with Red Play Button */}
-                      <div className="yt-thumb-hover-overlay">
-                        <div className="yt-hover-play-circle">
-                          <Play size={22} fill="white" color="white" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* YouTube Metadata Row */}
-                    <div className="yt-card-info-row">
-                      <div className="yt-card-avatar-circle">
-                        <span>E</span>
-                      </div>
-
-                      <div className="yt-card-text-col">
-                        <h4 className="yt-card-headline" title={v.title}>
-                          {v.title}
-                        </h4>
-
-                        <div className="yt-card-channel-byline">
-                          <span>Elinity News Network</span>
-                          <CheckCircle2 size={12} className="yt-card-verified-icon" />
+                  return (
+                    <article
+                      key={v.id}
+                      className={`yt-video-card-item ${isPlaying ? "watching-active" : ""}`}
+                      onClick={() => handleVideoSelect(v.id)}
+                    >
+                      {/* 16:9 Thumbnail Area */}
+                      <div className="yt-card-thumb-container">
+                        <img
+                          src={v.thumbnailUrl || `/broadcast/thumbnails/${v.id}.jpg`}
+                          alt={v.title}
+                          className="yt-thumb-photo"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.target.style.display = "none";
+                          }}
+                        />
+                        <div className="yt-thumb-fallback-bg">
+                          <Tv size={32} strokeWidth={1.5} color="rgba(255,255,255,0.3)" />
                         </div>
 
-                        <div className="yt-card-metrics-row">
-                          <span>{v.views || v.coverageBadge}</span>
-                          <span className="yt-sep-bullet">•</span>
-                          <span>{v.publishedAgo || v.publishedAt}</span>
+                        {/* Top Badges on Thumbnail */}
+                        <div className="yt-thumb-top-badges">
+                          {isFirst ? (
+                            <span className="yt-pill-red-badge">🔴 LATEST</span>
+                          ) : (
+                            <span className="yt-pill-dark-badge">{v.badge}</span>
+                          )}
+                        </div>
+
+                        {/* Duration Badge Bottom Right */}
+                        <div className="yt-thumb-duration-pill">{v.duration || "10:00"}</div>
+
+                        {/* Hover Overlay with Red Play Button */}
+                        <div className="yt-thumb-hover-overlay">
+                          <div className="yt-hover-play-circle">
+                            <Play size={22} fill="white" color="white" />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+
+                      {/* Video Metadata (Clean: No channel clutter) */}
+                      <div className="yt-card-info-row">
+                        <div className="yt-card-text-col">
+                          <h4 className="yt-card-headline" title={v.title}>
+                            {v.title}
+                          </h4>
+
+                          {/* Storage File Name Badge */}
+                          <div className="yt-card-storage-name" title="Supabase Storage File">
+                            <span>💾 {storageFilename}</span>
+                          </div>
+
+                          <div className="yt-card-metrics-row">
+                            <span>{v.views || v.coverageBadge}</span>
+                            <span className="yt-sep-bullet">•</span>
+                            <span>{v.publishedAgo || v.publishedAt}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </main>
       </div>

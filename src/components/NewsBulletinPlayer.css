@@ -1416,3 +1416,147 @@
     justify-content: space-between;
   }
 }
+
+/* ==========================================================================
+   SUPABASE STORAGE & CLEAN UI ENHANCEMENTS
+   ========================================================================== */
+
+.yt-storage-filename-pill {
+  background: rgba(62, 166, 255, 0.12);
+  color: #3ea6ff;
+  border: 1px solid rgba(62, 166, 255, 0.3);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+.yt-channel-action-bar.clean-no-channels {
+  padding-top: 6px;
+  padding-bottom: 12px;
+}
+
+.yt-edition-bold-tag {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.yt-published-subtext {
+  font-size: 12px;
+  color: #888888;
+}
+
+.yt-card-storage-name {
+  font-size: 11.5px;
+  color: #3ea6ff;
+  font-family: monospace;
+  background: rgba(62, 166, 255, 0.08);
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: inline-block;
+  margin: 2px 0 4px;
+}
+
+.yt-comment-edited-badge {
+  font-size: 11px;
+  color: #717171;
+  font-style: italic;
+}
+
+.yt-comment-action-link {
+  background: transparent;
+  border: 0;
+  color: #3ea6ff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  transition: all 0.15s ease;
+}
+
+.yt-comment-action-link:hover {
+  background: rgba(62, 166, 255, 0.1);
+  color: #70baff;
+}
+
+.yt-comment-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+  background: #1f1f1f;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.yt-comment-edit-textarea {
+  width: 100%;
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #ffffff;
+  font-size: 13.5px;
+  resize: vertical;
+  outline: none;
+}
+
+.yt-comment-edit-textarea:focus {
+  border-color: #3ea6ff;
+}
+
+.yt-comment-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.yt-side-tag-pill.saved {
+  background: rgba(62, 166, 255, 0.18);
+  color: #3ea6ff;
+}
+
+.yt-empty-feed-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 20px;
+  background: #141414;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  gap: 12px;
+}
+
+.yt-empty-feed-state h4 {
+  font-size: 17px;
+  color: #ffffff;
+  margin: 0;
+}
+
+.yt-empty-feed-state p {
+  font-size: 13.5px;
+  color: #888888;
+  max-width: 440px;
+  margin: 0;
+}
+
+.yt-reset-filter-btn {
+  background: #3ea6ff;
+  color: #0f0f0f;
+  border: 0;
+  padding: 8px 18px;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 6px;
+}

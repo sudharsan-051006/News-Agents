@@ -1260,8 +1260,8 @@ export default function Dashboard() {
           <div className="dashboard-content">
             <section className="feed-column">
               <div className="section-heading">
-                <div><span className="eyebrow">YOUR READING LIST</span><h2>Saved Newsletters</h2></div>
-                <span className="story-count">{savedStories.length} saved</span>
+                <div><span className="eyebrow">YOUR SAVED LIBRARY</span><h2>Saved News & Broadcasts</h2></div>
+                <span className="story-count">{savedStories.length} saved in Supabase</span>
               </div>
               {savedLoading && (
                 <div className="empty-state"><p>Loading saved stories...</p></div>
@@ -1273,15 +1273,105 @@ export default function Dashboard() {
                 <div className="empty-state">
                   <Bookmark size={28} />
                   <h3>Nothing saved yet</h3>
-                  <p>Tap the bookmark icon on any story to save it here.</p>
+                  <p>Bookmark any article or save any video broadcast to keep it in your Supabase library.</p>
                 </div>
               )}
               {savedStories.length > 0 && (
-                <div className="story-grid">
-                  {savedStories.map((story) => (
-                    <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved onToggleSave={toggleSave} />
-                  ))}
-                </div>
+                <>
+                  {/* Saved Broadcast Videos Section (stored with video_name in storage) */}
+                  {savedStories.some((s) => s.type === "broadcast" || s.video_name) && (
+                    <div className="saved-broadcasts-section" style={{ marginBottom: "32px" }}>
+                      <div className="section-heading" style={{ marginBottom: "16px" }}>
+                        <div>
+                          <span className="eyebrow" style={{ color: "#3ea6ff" }}>VIDEO BROADCASTS</span>
+                          <h3 style={{ margin: "2px 0 0", fontSize: "18px", color: "var(--text-primary)" }}>Saved Broadcast Videos</h3>
+                        </div>
+                        <span className="story-count">
+                          {savedStories.filter((s) => s.type === "broadcast" || s.video_name).length} video(s) in Supabase
+                        </span>
+                      </div>
+                      <div className="story-grid">
+                        {savedStories
+                          .filter((s) => s.type === "broadcast" || s.video_name)
+                          .map((b) => (
+                            <article
+                              key={b.id}
+                              className="story-card broadcast-saved-card"
+                              style={{ display: "flex", flexDirection: "column", background: "var(--card-bg, #181818)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", overflow: "hidden", cursor: "pointer" }}
+                              onClick={() => setCategoryView("broadcast")}
+                            >
+                              <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#000" }}>
+                                <img
+                                  src={b.thumbnailUrl || (b.image ? b.image : "/broadcast/thumbnails/top25_headlines_latest.jpg")}
+                                  alt={b.title}
+                                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                                />
+                                <span style={{ position: "absolute", bottom: "8px", right: "8px", background: "rgba(0,0,0,0.85)", color: "#fff", padding: "2px 6px", borderRadius: "4px", fontSize: "11px", fontWeight: "700" }}>
+                                  {b.duration || "10:14"}
+                                </span>
+                              </div>
+                              <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: "8px", flex: 1 }}>
+                                <span style={{ fontSize: "11px", color: "#3ea6ff", fontFamily: "monospace", background: "rgba(62,166,255,0.1)", padding: "2px 6px", borderRadius: "4px", alignSelf: "flex-start" }}>
+                                  💾 Storage: {b.video_name || `${b.video_id || b.id}.mp4`}
+                                </span>
+                                <h4 style={{ margin: 0, fontSize: "15px", fontWeight: "600", color: "#fff", lineHeight: 1.35 }}>
+                                  {b.title}
+                                </h4>
+                                <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-secondary, #aaa)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                                  {b.summary}
+                                </p>
+                                <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setCategoryView("broadcast");
+                                    }}
+                                    style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "#e50914", color: "#fff", border: 0, padding: "5px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: "600", cursor: "pointer" }}
+                                  >
+                                    <Play size={12} fill="#fff" /> Play Broadcast
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleSave(b);
+                                    }}
+                                    style={{ background: "transparent", border: 0, color: "#aaa", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "12px" }}
+                                    title="Remove from saved"
+                                  >
+                                    <Bookmark size={15} fill="currentColor" color="#3ea6ff" /> Remove
+                                  </button>
+                                </div>
+                              </div>
+                            </article>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Saved Articles Section */}
+                  {savedStories.some((s) => s.type !== "broadcast" && !s.video_name) && (
+                    <div className="saved-articles-section">
+                      <div className="section-heading" style={{ marginBottom: "16px" }}>
+                        <div>
+                          <span className="eyebrow">NEWSLETTERS & ARTICLES</span>
+                          <h3 style={{ margin: "2px 0 0", fontSize: "18px", color: "var(--text-primary)" }}>Saved Articles</h3>
+                        </div>
+                        <span className="story-count">
+                          {savedStories.filter((s) => s.type !== "broadcast" && !s.video_name).length} article(s)
+                        </span>
+                      </div>
+                      <div className="story-grid">
+                        {savedStories
+                          .filter((s) => s.type !== "broadcast" && !s.video_name)
+                          .map((story) => (
+                            <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved onToggleSave={toggleSave} />
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </section>
           </div>
