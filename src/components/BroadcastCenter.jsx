@@ -3,7 +3,7 @@ import NewsBulletinPlayer from "./NewsBulletinPlayer";
 
 export default function BroadcastCenter() {
   return (
-    <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "12px 24px" }}>
+    <div style={{ width: "100%" }}>
       <NewsBulletinPlayer />
     </div>
   );

@@ -3,6 +3,11 @@
    ========================================================================== */
 
 .yt-root-app {
+  /* Height of the sticky site header above the player. Use 0px if it scrolls away. */
+  --app-header-height: 64px;
+  /* Keep every z-index inside the player below the site header and its menus */
+  position: relative;
+  z-index: 0;
   width: 100%;
   min-height: 100vh;
   background: #0f0f0f;
@@ -44,7 +49,7 @@
 
 .yt-navbar {
   position: sticky;
-  top: 0;
+  top: var(--app-header-height);
   left: 0;
   right: 0;
   height: 56px;
@@ -267,8 +272,9 @@
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   flex-shrink: 0;
   position: sticky;
-  top: 56px;
-  height: calc(100vh - 56px);
+  top: calc(var(--app-header-height) + 56px);
+  align-self: flex-start;
+  height: calc(100vh - var(--app-header-height) - 56px);
   overflow-y: auto;
   transition: width 0.22s cubic-bezier(0.2, 0, 0, 1);
   scrollbar-width: thin;
@@ -476,6 +482,7 @@
    ========================================================================== */
 
 .yt-theater-stage {
+  scroll-margin-top: calc(var(--app-header-height) + 64px);
   background: #141414;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
@@ -1489,6 +1496,8 @@
     top: 0;
     left: 0;
     bottom: 0;
+    height: auto; /* fill from top to bottom, ignoring the desktop height */
+    align-self: stretch;
     width: 270px;
     z-index: 1050;
     background: #0f0f0f;
@@ -1527,6 +1536,11 @@
     background: rgba(0, 0, 0, 0.7);
     backdrop-filter: blur(3px);
     z-index: 1040;
+  }
+
+  /* The open drawer has to sit above the site header */
+  .yt-root-app.sidebar-expanded {
+    z-index: 1100;
   }
 
   /* Main View Padding for Mobile Bottom Bar */

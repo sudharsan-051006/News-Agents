@@ -79,6 +79,83 @@ function VideoDurationBadge({ videoUrl, initialDuration }) {
   return <div className="yt-thumb-duration-pill">{durationStr || initialDuration || "05:00"}</div>;
 }
 
+const THUMB_BASE = `${CDN_BASE}/thumbnails`;
+const THUMB_EXTENSIONS = ["jpg", "png", "jpeg", "webp"];
+
+// "folder/My%20Video.mp4?t=1" -> "My Video"
+const toBaseName = (value) => {
+  if (!value) return "";
+  let name = value.split("?")[0].split("/").pop();
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // keep the raw name if it is not valid URL encoding
+  }
+  return name.replace(/\.(mp4|webm|mov|m4v|mkv)$/i, "");
+};
+
+const getThumbnailCandidates = (video) => {
+  if (!video) return [];
+
+  // The real video file name comes first, the manifest id is the last guess
+  const names = [video.videoUrl, video.filename, video.video_name, video.id]
+    .map(toBaseName)
+    .filter(Boolean);
+
+  const urls = [...new Set(names)].flatMap((name) =>
+    THUMB_EXTENSIONS.map((ext) => `${THUMB_BASE}/${encodeURIComponent(name)}.${ext}`)
+  );
+
+  if (video.thumbnailUrl) urls.push(video.thumbnailUrl);
+  return urls;
+};
+
+// Returns the first thumbnail URL that actually loads, or null
+function useThumbnail(video) {
+  const key = getThumbnailCandidates(video).join("\n");
+  const [result, setResult] = useState({ key: "", src: null });
+
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    const urls = key.split("\n");
+
+    const tryUrl = (i) => {
+      if (cancelled) return;
+      if (i >= urls.length) {
+        console.warn("No thumbnail found. Tried:", urls);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => !cancelled && setResult({ key, src: urls[i] });
+      img.onerror = () => tryUrl(i + 1);
+      img.src = urls[i];
+    };
+
+    tryUrl(0);
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+
+  // Never show the previous video's thumbnail while the new one is loading
+  return result.key === key ? result.src : null;
+}
+
+function VideoThumbnail({ video, className, iconSize = 32 }) {
+  const src = useThumbnail(video);
+
+  if (!src) {
+    return (
+      <div className="yt-thumb-fallback-bg">
+        <Tv size={iconSize} strokeWidth={1.5} color="rgba(255,255,255,0.3)" />
+      </div>
+    );
+  }
+
+  return <img src={src} alt={video.title} className={className} />;
+}
+
 export default function NewsBulletinPlayer() {
   // ZERO HARDCODED VIDEOS: Dynamically discovered from Supabase Storage
   const [videos, setVideos] = useState([]);
@@ -126,6 +203,8 @@ export default function NewsBulletinPlayer() {
   const [isCommenting, setIsCommenting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editingCommentText, setEditingCommentText] = useState("");
+
+  const activePoster = useThumbnail(activeVideo);
 
   const videoRef = useRef(null);
   const theaterStageRef = useRef(null);
@@ -180,7 +259,7 @@ export default function NewsBulletinPlayer() {
             ...ed,
             video_name: ed.video_name || ed.filename || `${ed.id}.mp4`,
             videoUrl: ed.videoUrl || `${CDN_BASE}/${ed.filename || ed.id + ".mp4"}`,
-            thumbnailUrl: ed.thumbnailUrl || `${CDN_BASE}/thumbnails/${ed.id}.jpg`,
+            thumbnailUrl: ed.thumbnailUrl,
           }));
           setVideos(loaded);
           // Set first available video as default reference without forcing watch mode
@@ -199,7 +278,7 @@ export default function NewsBulletinPlayer() {
                 ...ed,
                 video_name: ed.video_name || ed.filename || `${ed.id}.mp4`,
                 videoUrl: ed.videoUrl || `${CDN_BASE}/${ed.filename || ed.id + ".mp4"}`,
-                thumbnailUrl: ed.thumbnailUrl || `${CDN_BASE}/thumbnails/${ed.id}.jpg`,
+                thumbnailUrl: ed.thumbnailUrl,
               }));
               setVideos(loaded);
               if (loaded.length > 0 && !activeVideo) {
@@ -561,7 +640,7 @@ export default function NewsBulletinPlayer() {
           <div className="yt-search-box">
             <input
               type="text"
-              placeholder="Search Supabase broadcast videos, topics, headlines..."
+              placeholder="Search broadcast videos, topics, headlines..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="yt-search-input"
@@ -786,7 +865,7 @@ export default function NewsBulletinPlayer() {
                       autoPlay
                       playsInline
                       preload="metadata"
-                      poster={activeVideo.thumbnailUrl}
+                      poster={activePoster || undefined}
                       onTimeUpdate={handleTimeUpdate}
                       onLoadedMetadata={(e) => {
                         const dur = e.target.duration;
@@ -1074,18 +1153,7 @@ export default function NewsBulletinPlayer() {
                         title={`Play ${item.title}`}
                       >
                         <div className="yt-upnext-thumb-wrap">
-                          <img
-                            src={item.thumbnailUrl || `/broadcast/thumbnails/${item.id}.jpg`}
-                            alt={item.title}
-                            className="yt-upnext-thumb"
-                            loading="lazy"
-                            onError={(e) => {
-                              e.target.style.display = "none";
-                            }}
-                          />
-                          <div className="yt-thumb-fallback-bg">
-                            <Tv size={20} color="rgba(255,255,255,0.3)" />
-                          </div>
+                          <VideoThumbnail video={item} className="yt-upnext-thumb" iconSize={20} />
                           <VideoDurationBadge videoUrl={item.videoUrl} initialDuration={item.duration} />
                         </div>
                         <div className="yt-upnext-meta">
@@ -1145,18 +1213,7 @@ export default function NewsBulletinPlayer() {
                       >
                         {/* 16:9 Thumbnail Area */}
                         <div className="yt-card-thumb-container">
-                          <img
-                            src={v.thumbnailUrl || `/broadcast/thumbnails/${v.id}.jpg`}
-                            alt={v.title}
-                            className="yt-thumb-photo"
-                            loading="lazy"
-                            onError={(e) => {
-                              e.target.style.display = "none";
-                            }}
-                          />
-                          <div className="yt-thumb-fallback-bg">
-                            <Tv size={32} strokeWidth={1.5} color="rgba(255,255,255,0.3)" />
-                          </div>
+                          <VideoThumbnail video={v} className="yt-thumb-photo" iconSize={32} />
                           {/* Duration Badge Bottom Right (Dynamically Resolved) */}
                           <VideoDurationBadge videoUrl={v.videoUrl} initialDuration={v.duration} />
 

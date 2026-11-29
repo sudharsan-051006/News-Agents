@@ -64,7 +64,7 @@ export default function BroadcastPage() {
       </header>
 
       {/* Main Broadcast Theater Content */}
-      <main style={{ padding: "16px 0 40px" }}>
+      <main style={{ padding: "0 0 40px", width: "100%" }}>
         <BroadcastCenter />
       </main>
 
