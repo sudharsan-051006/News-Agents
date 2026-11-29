@@ -544,20 +544,6 @@ export default function NewsBulletinPlayer() {
               <span>All Videos</span>
             </button>
           )}
-
-          <div className="yt-live-chip">
-            <span className="yt-live-pulse-dot" />
-            <span>SUPABASE CDN</span>
-          </div>
-
-          <button type="button" className="yt-icon-btn" title="Notifications">
-            <Bell size={20} />
-            <span className="yt-notification-dot">3</span>
-          </button>
-
-          <div className="yt-profile-avatar" title={`User: ${currentUsername}`}>
-            <span>{currentUsername.charAt(0).toUpperCase()}</span>
-          </div>
         </div>
       </header>
 
@@ -659,11 +645,6 @@ export default function NewsBulletinPlayer() {
             </div>
 
             <div className="yt-side-divider" />
-
-            <div className="yt-side-footer-meta">
-              <p>© {new Date().getFullYear()} Elinity Broadcast.</p>
-              <p>Dynamic Supabase Storage Stream.</p>
-            </div>
           </div>
         </aside>
 
@@ -1130,19 +1111,6 @@ export default function NewsBulletinPlayer() {
           {/* ============================================================== */}
           {activeView === "home" && (
             <section className="yt-video-feed-section" aria-label="Available Videos">
-              <div className="yt-feed-section-header">
-                <div className="yt-feed-heading-left">
-                  <Radio size={20} color="#e50914" />
-                  <h3 className="yt-feed-title">
-                    {effectiveCategory === "saved"
-                      ? "Saved Broadcasts (From Supabase Storage)"
-                      : "Available Video Broadcasts"}
-                  </h3>
-                  <span className="yt-feed-pill-badge">{filteredVideos.length} Videos</span>
-                </div>
-                <span className="yt-feed-sort-hint">⚡ Click any video to play as YouTube</span>
-              </div>
-
               {isLoadingVideos ? (
                 <div className="yt-empty-feed-state">
                   <div className="yt-loader-spinner" style={{ width: 28, height: 28 }} />
