@@ -25,6 +25,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import "./NewsBulletinPlayer.css";
+import { BROADCAST_CDN_BASE, fetchBroadcastManifest } from "../lib/broadcastManifest";
 import {
   getBroadcastInteractions,
   toggleBroadcastLike,
@@ -38,7 +39,7 @@ import {
 import { supabase } from "../supabaseClient";
 import { readResume, writeResume, useResumeState, useResumeScroll } from "../utils/resumeState";
 
-const CDN_BASE = "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos";
+const CDN_BASE = BROADCAST_CDN_BASE;
 
 const formatTime = (seconds) => {
   if (isNaN(seconds) || seconds == null) return "0:00";
@@ -156,7 +157,7 @@ function VideoThumbnail({ video, className, iconSize = 32 }) {
   return <img src={src} alt={video.title} className={className} />;
 }
 
-export default function NewsBulletinPlayer() {
+export default function NewsBulletinPlayer({ initialVideoId = null }) {
   // ZERO HARDCODED VIDEOS: Dynamically discovered from Supabase Storage
   const [videos, setVideos] = useState([]);
   const [isLoadingVideos, setIsLoadingVideos] = useState(true);
@@ -268,43 +269,23 @@ export default function NewsBulletinPlayer() {
   useEffect(() => {
     let isMounted = true;
     setIsLoadingVideos(true);
-    const manifestUrl = `${CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
 
-    fetch(manifestUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((manifest) => {
-        if (isMounted && manifest?.editions && Array.isArray(manifest.editions)) {
-          const loaded = manifest.editions.map((ed) => ({
-            ...ed,
-            video_name: ed.video_name || ed.filename || `${ed.id}.mp4`,
-            videoUrl: ed.videoUrl || `${CDN_BASE}/${ed.filename || ed.id + ".mp4"}`,
-            thumbnailUrl: ed.thumbnailUrl,
-          }));
+    fetchBroadcastManifest()
+      .then((loaded) => {
+        if (isMounted) {
           setVideos(loaded);
+          if (initialVideoId) {
+            const match = loaded.find((v) => v.id === initialVideoId);
+            if (match) {
+              setActiveVideo(match);
+              setActiveView("watch");
+              return;
+            }
+          }
           openLastVideo(loaded);
         }
       })
-      .catch((err) => {
-        console.warn("Live Supabase CDN manifest fetch failed, trying local mirror:", err);
-        fetch(`/broadcast/broadcast_manifest.json?t=${Date.now()}`)
-          .then((res) => res.json())
-          .then((manifest) => {
-            if (isMounted && manifest?.editions && Array.isArray(manifest.editions)) {
-              const loaded = manifest.editions.map((ed) => ({
-                ...ed,
-                video_name: ed.video_name || ed.filename || `${ed.id}.mp4`,
-                videoUrl: ed.videoUrl || `${CDN_BASE}/${ed.filename || ed.id + ".mp4"}`,
-                thumbnailUrl: ed.thumbnailUrl,
-              }));
-              setVideos(loaded);
-              openLastVideo(loaded);
-            }
-          })
-          .catch((e) => console.error("Could not load Supabase storage video manifest:", e));
-      })
+      .catch((e) => console.error("Could not load Supabase storage video manifest:", e))
       .finally(() => {
         if (isMounted) setIsLoadingVideos(false);
       });
@@ -312,7 +293,7 @@ export default function NewsBulletinPlayer() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [initialVideoId]);
 
   const isCurrentVideoSaved = activeVideo
     ? savedBroadcasts.some(

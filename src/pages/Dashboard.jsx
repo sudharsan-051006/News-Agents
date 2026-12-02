@@ -37,6 +37,7 @@ import CategoriesPanel from "./CategoriesPanel";
 import Footer from "../components/Footer";
 import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
 import BroadcastCenter from "../components/BroadcastCenter";
+import { fetchBroadcastManifest } from "../lib/broadcastManifest";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
 import "../styles/BroadcastCenter.css";
@@ -499,6 +500,9 @@ export default function Dashboard() {
   const [publicCategories, setPublicCategories] = useState([]);
   const [publicStoriesData, setPublicStoriesData] = useState([]);
   const [trendsData, setTrendsData] = useState([]);
+  const [liveBroadcasts, setLiveBroadcasts] = useState([]);
+  const [loadingBroadcasts, setLoadingBroadcasts] = useState(true);
+  const [selectedBroadcastId, setSelectedBroadcastId] = useState(null);
   const [loadingStories, setLoadingStories] = useState(true);
   const [feedMessage, setFeedMessage] = useState("Loading your personalized news...");
   const [userEmail, setUserEmail] = useState("");
@@ -782,6 +786,21 @@ export default function Dashboard() {
     })();
     return () => { cancelled = true; };
   }, [categoryView]);
+
+  // Load live broadcast videos dynamically from Supabase Storage manifest (no hardcoded videos)
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingBroadcasts(true);
+    fetchBroadcastManifest()
+      .then((editions) => {
+        if (!cancelled) setLiveBroadcasts(editions);
+      })
+      .catch((err) => console.warn("Could not load live broadcasts for rightbar:", err))
+      .finally(() => {
+        if (!cancelled) setLoadingBroadcasts(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   async function handleChangePassword(event) {
     event.preventDefault();
@@ -1382,7 +1401,7 @@ export default function Dashboard() {
             </section>
           </div>
         ) : categoryView === "broadcast" ? (
-          <BroadcastCenter />
+          <BroadcastCenter initialVideoId={selectedBroadcastId} />
         ) : categoryView !== "feed" ? (
           <CategoriesPanel mode={categoryView} onBack={() => setCategoryView("feed")} onCategorySelect={() => { setCategoryView("feed"); loadDashboardData(); }} onVisibilityChange={loadDashboardData} />
         ) : (
@@ -1439,117 +1458,6 @@ export default function Dashboard() {
                 <div className="featured-story featured-empty"><div className="featured-content"><span className="featured-kicker"><Sparkles size={14} /> YOUR DAILY BRIEFING</span><h1>{loadingStories ? "Loading your news..." : "Your next briefing starts here."}</h1><p>{loadingStories ? "Fetching articles from Supabase." : "Choose news sources in Public Categories, then come back here for your personalized feed."}</p>{!loadingStories && <button type="button" className="read-featured-button" onClick={() => setCategoryView("public")}>Explore Public Categories <ChevronRight size={16} /></button>}</div></div>
               )}
 
-              {/* YouTube-Style Latest Broadcasts Shelf (Homepage) */}
-              <section className="dashboard-broadcast-shelf" aria-label="Latest Video Broadcasts">
-                <div className="shelf-header-row">
-                  <div className="shelf-title-group">
-                    <span className="shelf-live-badge"><span className="shelf-pulse-dot" /> LIVE BROADCASTS</span>
-                    <h2 className="shelf-main-title">Latest Video Editions</h2>
-                  </div>
-                  <button
-                    type="button"
-                    className="shelf-view-all-btn"
-                    onClick={() => setCategoryView("broadcast")}
-                    title="Open full YouTube-style Broadcast Center"
-                  >
-                    <span>Watch Full Broadcasts</span>
-                    <ChevronRight size={15} />
-                  </button>
-                </div>
-
-                <div className="shelf-video-grid">
-                  {/* Card 1: Top 25 Latest */}
-                  <div
-                    className="shelf-video-card"
-                    onClick={() => setCategoryView("broadcast")}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <div className="shelf-thumb-wrap">
-                      <img
-                        src="https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos/thumbnails/top25_headlines_latest.jpg"
-                        alt="Top 25 Daily News Bulletin"
-                        className="shelf-thumb-img"
-                        loading="lazy"
-                      />
-                      <span className="shelf-badge-latest">🔴 LATEST</span>
-                      <span className="shelf-duration-badge">10:14</span>
-                      <div className="shelf-play-overlay">
-                        <Play size={20} fill="white" color="white" />
-                      </div>
-                    </div>
-                    <div className="shelf-card-info">
-                      <div className="shelf-avatar">E</div>
-                      <div className="shelf-meta-text">
-                        <h4 className="shelf-video-title">Top 25 Daily News Bulletin (Latest Edition)</h4>
-                        <span className="shelf-channel-name">Elinity News Network</span>
-                        <span className="shelf-time-stat">25 Verified Headlines • Just Now</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Trending Latest */}
-                  <div
-                    className="shelf-video-card"
-                    onClick={() => setCategoryView("broadcast")}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <div className="shelf-thumb-wrap">
-                      <img
-                        src="https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos/thumbnails/trending_headlines_latest.jpg"
-                        alt="Top Trending Stories Bulletin"
-                        className="shelf-thumb-img"
-                        loading="lazy"
-                      />
-                      <span className="shelf-badge-trend">TRENDING</span>
-                      <span className="shelf-duration-badge">04:30</span>
-                      <div className="shelf-play-overlay">
-                        <Play size={20} fill="white" color="white" />
-                      </div>
-                    </div>
-                    <div className="shelf-card-info">
-                      <div className="shelf-avatar">E</div>
-                      <div className="shelf-meta-text">
-                        <h4 className="shelf-video-title">Top Trending Stories Bulletin (Latest Edition)</h4>
-                        <span className="shelf-channel-name">Elinity News Network</span>
-                        <span className="shelf-time-stat">10 Trending Topics • Live Radar</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 3: 60s Spotlight */}
-                  <div
-                    className="shelf-video-card"
-                    onClick={() => setCategoryView("broadcast")}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <div className="shelf-thumb-wrap">
-                      <img
-                        src="https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos/thumbnails/short_artificial_intelligence_can_t_2026-11-28_08-30AM.jpg"
-                        alt="60-Second Incident Spotlight"
-                        className="shelf-thumb-img"
-                        loading="lazy"
-                      />
-                      <span className="shelf-badge-short">60s SHORT</span>
-                      <span className="shelf-duration-badge">01:00</span>
-                      <div className="shelf-play-overlay">
-                        <Play size={20} fill="white" color="white" />
-                      </div>
-                    </div>
-                    <div className="shelf-card-info">
-                      <div className="shelf-avatar">E</div>
-                      <div className="shelf-meta-text">
-                        <h4 className="shelf-video-title">60-Second Incident Spotlight: Frontier AI Breakthroughs</h4>
-                        <span className="shelf-channel-name">Elinity News Network</span>
-                        <span className="shelf-time-stat">4 Segments • Nov 28</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
               <div className="section-heading" ref={storiesTopRef}><div><span className="eyebrow">CURATED FOR YOU</span><h2>{activeTopic === "All Topics" ? activeTab : activeTopic}</h2></div><span className="story-count">{stories.length} stories <ChevronRight size={15} /></span></div>
               {loadingStories && <div className="empty-state"><p>Loading articles from Supabase...</p></div>}
               <div className="story-grid">{pagedStories.map((story) => <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved={savedIds.includes(String(story.id))} onToggleSave={toggleSave} />)}</div>
@@ -1569,6 +1477,49 @@ export default function Dashboard() {
               <p className="data-notice"><Activity size={14} /> {feedMessage}</p>
             </section>
             <aside className="dashboard-rightbar">
+              <section className="rightbar-section">
+                <div className="rightbar-heading">
+                  <h2>Live Broadcasts</h2>
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => { setSelectedBroadcastId(null); setCategoryView("broadcast"); }}
+                  >
+                    Watch all
+                  </button>
+                </div>
+                {loadingBroadcasts ? (
+                  <p className="rightbar-empty">Loading live broadcasts...</p>
+                ) : liveBroadcasts.length === 0 ? (
+                  <p className="rightbar-empty">No live broadcasts available right now.</p>
+                ) : (
+                  liveBroadcasts.slice(0, 4).map((video) => (
+                    <button
+                      type="button"
+                      className="latest-story rightbar-broadcast-item"
+                      key={video.id}
+                      onClick={() => {
+                        setSelectedBroadcastId(video.id);
+                        setCategoryView("broadcast");
+                      }}
+                    >
+                      <span className="rightbar-thumb-wrap">
+                        {video.thumbnailUrl ? (
+                          <img src={video.thumbnailUrl} alt="" loading="lazy" />
+                        ) : (
+                          <span className="latest-image-placeholder"><Tv size={18} /></span>
+                        )}
+                        <span className="rightbar-play-badge" aria-hidden="true"><Play size={10} fill="currentColor" /></span>
+                        {video.duration && <span className="rightbar-duration-badge">{video.duration}</span>}
+                      </span>
+                      <span className="latest-copy">
+                        <strong>{video.title}</strong>
+                        <span>{video.badge || video.category} · {video.publishedAt || "Live"}</span>
+                      </span>
+                    </button>
+                  ))
+                )}
+              </section>
               <section className="rightbar-section"><div className="rightbar-heading"><h2>Latest News</h2><button type="button" className="text-link" onClick={() => { setActiveTab("Your Stories"); setActiveTopic("All Topics"); }}>View all</button></div>
                 {stories.slice(0, 4).map((story) => <button type="button" className="latest-story" key={story.id} onClick={() => setSelectedStory(story)}>{story.image ? <img src={story.image} alt="" loading="lazy" /> : <span className="latest-image-placeholder"><ImageIcon size={18} /></span>}<span className="latest-copy"><strong>{story.title}</strong><span>{story.category} · {story.time}</span></span></button>)}
               </section>
