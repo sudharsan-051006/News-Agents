@@ -873,16 +873,23 @@
   color: #888;
 }
 
-.story-image-wrapper .save-button {
+.story-image-wrapper .story-card-actions {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 2;
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+
+.story-image-wrapper .save-button,
+.story-image-wrapper .share-button {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.92);
@@ -891,13 +898,46 @@
   transition: background 0.2s ease, transform 0.2s ease;
 }
 
-.story-image-wrapper .save-button:hover {
+.story-image-wrapper .save-button:hover,
+.story-image-wrapper .share-button:hover {
   background: #fff;
   transform: scale(1.06);
 }
 
 .story-image-wrapper .save-button.is-saved {
   color: #c0392b;
+}
+
+.story-image-wrapper .share-button.is-shared {
+  color: #16a34a;
+}
+
+.reader-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.interest-graph-widget {
+  margin-top: 14px;
+}
+
+.interest-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.interest-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(225, 29, 46, 0.12);
+  border: 1px solid rgba(225, 29, 46, 0.28);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
 }
 
 @media (max-width: 768px) {

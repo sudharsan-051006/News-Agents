@@ -5,6 +5,7 @@ import {
   Activity,
   Bookmark,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -22,6 +23,7 @@ import {
   Play,
   Plus,
   Search,
+  Share2,
   Sparkles,
   TrendingUp,
   Trophy,
@@ -38,6 +40,13 @@ import Footer from "../components/Footer";
 import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
 import BroadcastCenter from "../components/BroadcastCenter";
 import { fetchBroadcastManifest } from "../lib/broadcastManifest";
+import {
+  clearUserInterestProfile,
+  getTopUserInterests,
+  loadUserInterestProfile,
+  rankStoriesForUser,
+  recordUserInterestEvent,
+} from "../lib/interestRecommender";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
 import "../styles/BroadcastCenter.css";
@@ -431,7 +440,7 @@ async function loadYourStories(userId) {
   return { feeds, stories };
 }
 
-function StoryCard({ story, onOpen, saved, onToggleSave }) {
+function StoryCard({ story, onOpen, saved, onToggleSave, onShare, isShared }) {
   const fallbackImage = PILLAR_DEFAULT_IMAGES[story.category] || PILLAR_DEFAULT_IMAGES["General News"];
   const cardImage = story.image || fallbackImage;
 
@@ -456,14 +465,27 @@ function StoryCard({ story, onOpen, saved, onToggleSave }) {
             }}
           />
         </button>
-        <button
-          type="button"
-          className={`icon-button save-button${saved ? " is-saved" : ""}`}
-          onClick={() => onToggleSave(story)}
-          aria-label={saved ? "Remove bookmark" : "Bookmark story"}
-        >
-          <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
-        </button>
+        <div className="story-card-actions">
+          {onShare && (
+            <button
+              type="button"
+              className={`icon-button share-button${isShared ? " is-shared" : ""}`}
+              onClick={() => onShare(story)}
+              aria-label="Share story"
+              title={isShared ? "Link copied!" : "Share article"}
+            >
+              {isShared ? <Check size={15} /> : <Share2 size={15} />}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`icon-button save-button${saved ? " is-saved" : ""}`}
+            onClick={() => onToggleSave(story)}
+            aria-label={saved ? "Remove bookmark" : "Bookmark story"}
+          >
+            <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
+          </button>
+        </div>
       </div>
       <div className="story-card-content">
         <button type="button" className="story-title-button" onClick={() => onOpen(story)}>
@@ -503,6 +525,10 @@ export default function Dashboard() {
   const [liveBroadcasts, setLiveBroadcasts] = useState([]);
   const [loadingBroadcasts, setLoadingBroadcasts] = useState(true);
   const [selectedBroadcastId, setSelectedBroadcastId] = useState(null);
+  const [interestProfile, setInterestProfile] = useState(null);
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [sharedStoryId, setSharedStoryId] = useState(null);
+  const recordedReadIdsRef = useRef(new Set());
   const [loadingStories, setLoadingStories] = useState(true);
   const [feedMessage, setFeedMessage] = useState("Loading your personalized news...");
   const [userEmail, setUserEmail] = useState("");
@@ -599,8 +625,14 @@ export default function Dashboard() {
       const user = authData?.user;
       if (!user) {
         setSavedStories([]);
+        setCurrentUserId(null);
+        setInterestProfile(null);
         return;
       }
+      setCurrentUserId(user.id);
+      loadUserInterestProfile(user.id).then((prof) => {
+        if (prof) setInterestProfile(prof);
+      });
       const { data, error } = await supabase
         .from("saved_stories")
         .select("story_id, story_data, created_at")
@@ -675,6 +707,9 @@ export default function Dashboard() {
               { onConflict: "user_id,story_id" }
             );
           if (error) throw error;
+          recordUserInterestEvent(user.id, updatedStory, "save", 0).then((prof) => {
+            if (prof) setInterestProfile(prof);
+          });
         }
       } catch (error) {
         console.error("Failed to update saved stories:", error);
@@ -787,6 +822,89 @@ export default function Dashboard() {
     return () => { cancelled = true; };
   }, [categoryView]);
 
+  // 5-second read dwell tracker + 30-second deep-read upgrade for LSTUR/NRMS/PP-Rec
+  useEffect(() => {
+    if (!selectedStory || !currentUserId) return undefined;
+
+    const storyKey = String(selectedStory.id || selectedStory.link || selectedStory.title);
+    let timer5s = null;
+    let timer30s = null;
+
+    const startTimers = () => {
+      if (document.visibilityState === "hidden") return;
+      if (!recordedReadIdsRef.current.has(`${storyKey}:5s`)) {
+        timer5s = setTimeout(() => {
+          if (document.visibilityState === "hidden") return;
+          recordedReadIdsRef.current.add(`${storyKey}:5s`);
+          recordUserInterestEvent(currentUserId, selectedStory, "read_5s", 5).then((prof) => {
+            if (prof) setInterestProfile(prof);
+          });
+        }, 5000);
+      }
+      if (!recordedReadIdsRef.current.has(`${storyKey}:30s`)) {
+        timer30s = setTimeout(() => {
+          if (document.visibilityState === "hidden") return;
+          recordedReadIdsRef.current.add(`${storyKey}:30s`);
+          recordUserInterestEvent(currentUserId, selectedStory, "read_30s", 30).then((prof) => {
+            if (prof) setInterestProfile(prof);
+          });
+        }, 30000);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        clearTimeout(timer5s);
+        clearTimeout(timer30s);
+      }
+    };
+
+    startTimers();
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearTimeout(timer5s);
+      clearTimeout(timer30s);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [selectedStory, currentUserId]);
+
+  const handleShareStory = useCallback(
+    async (story) => {
+      if (!story) return;
+      const shareUrl = story.link || window.location.href;
+      const shareTitle = story.title || "Elinity News";
+      const shareText = `${shareTitle}${story.source ? ` — via ${story.source}` : ""}`;
+
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+        }
+        setSharedStoryId(String(story.id));
+        setTimeout(() => setSharedStoryId((prev) => (prev === String(story.id) ? null : prev)), 2200);
+      } catch (err) {
+        if (err?.name !== "AbortError" && navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(shareUrl);
+            setSharedStoryId(String(story.id));
+            setTimeout(() => setSharedStoryId((prev) => (prev === String(story.id) ? null : prev)), 2200);
+          } catch {
+            // Ignore clipboard errors
+          }
+        }
+      }
+
+      if (currentUserId) {
+        recordUserInterestEvent(currentUserId, story, "share", 0).then((prof) => {
+          if (prof) setInterestProfile(prof);
+        });
+      }
+    },
+    [currentUserId]
+  );
+
   // Load live broadcast videos dynamically from Supabase Storage manifest (no hardcoded videos)
   useEffect(() => {
     let cancelled = false;
@@ -866,8 +984,8 @@ export default function Dashboard() {
         return (b.newsScore || 0) - (a.newsScore || 0);
       });
     } else {
-      // Stories for You & Your Stories: strict chronological recency
-      result.sort((a, b) => toTime(b.publishedAt) - toTime(a.publishedAt));
+      // Stories for You & Your Stories: LSTUR + NRMS + PP-Rec personalized + time-aware ranking
+      result = rankStoriesForUser(result, interestProfile);
     }
     if (activeTopic !== "All Topics") {
       result = result.filter(
@@ -881,7 +999,7 @@ export default function Dashboard() {
       );
     }
     return result;
-  }, [storiesData, publicStoriesData, trendsData, activeTab, activeTopic, search]);
+  }, [storiesData, publicStoriesData, trendsData, activeTab, activeTopic, search, interestProfile]);
 
   const featuredStories = useMemo(() => stories.slice(0, 5), [stories]);
 
@@ -1460,7 +1578,7 @@ export default function Dashboard() {
 
               <div className="section-heading" ref={storiesTopRef}><div><span className="eyebrow">CURATED FOR YOU</span><h2>{activeTopic === "All Topics" ? activeTab : activeTopic}</h2></div><span className="story-count">{stories.length} stories <ChevronRight size={15} /></span></div>
               {loadingStories && <div className="empty-state"><p>Loading articles from Supabase...</p></div>}
-              <div className="story-grid">{pagedStories.map((story) => <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved={savedIds.includes(String(story.id))} onToggleSave={toggleSave} />)}</div>
+              <div className="story-grid">{pagedStories.map((story) => <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved={savedIds.includes(String(story.id))} onToggleSave={toggleSave} onShare={handleShareStory} isShared={sharedStoryId === String(story.id)} />)}</div>
               {totalPages > 1 && (
                 <nav className="pagination" aria-label="Story pages">
                   <button type="button" className="page-btn page-nav" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page"><ChevronLeft size={16} /> <span>Prev</span></button>
@@ -1524,6 +1642,30 @@ export default function Dashboard() {
                 {stories.slice(0, 4).map((story) => <button type="button" className="latest-story" key={story.id} onClick={() => setSelectedStory(story)}>{story.image ? <img src={story.image} alt="" loading="lazy" /> : <span className="latest-image-placeholder"><ImageIcon size={18} /></span>}<span className="latest-copy"><strong>{story.title}</strong><span>{story.category} · {story.time}</span></span></button>)}
               </section>
               <section className="sources-widget"><div className="sources-widget-icon"><Newspaper size={18} /></div><div><strong>Your sources</strong><p>{feeds.length ? `${feeds.length} RSS sources selected` : "Choose sources in Public Categories"}</p></div><button type="button" className="icon-button" onClick={() => setCategoryView("public")} aria-label="Choose news sources"><ChevronRight size={18} /></button></section>
+              {getTopUserInterests(interestProfile, 5).length > 0 && (
+                <section className="rightbar-section interest-graph-widget">
+                  <div className="rightbar-heading">
+                    <h2 style={{ fontSize: "16px" }}>Your Interests</h2>
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={async () => {
+                        if (!currentUserId) return;
+                        await clearUserInterestProfile(currentUserId);
+                        recordedReadIdsRef.current.clear();
+                        setInterestProfile(null);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <div className="interest-pills">
+                    {getTopUserInterests(interestProfile, 5).map((tag) => (
+                      <span key={tag} className="interest-pill">{tag}</span>
+                    ))}
+                  </div>
+                </section>
+              )}
               <div className="rightbar-footer">
                 Made for curious minds <span>·</span> <Link to="/how-trending-works" style={{ color: "var(--accent, #e11d2e)", textDecoration: "none", fontWeight: 600 }}>How Trending Works ↗</Link> <span>·</span> Elinity
               </div>
@@ -1678,7 +1820,10 @@ export default function Dashboard() {
             )}
 
             {selectedStory.link && <a className="reader-save-button" href={selectedStory.link} target="_blank" rel="noreferrer">Read primary article <ChevronRight size={16} /></a>}
-            <button type="button" className="reader-save-button" onClick={() => toggleSave(selectedStory)}><Bookmark size={16} fill={savedIds.includes(String(selectedStory.id)) ? "currentColor" : "none"} />{savedIds.includes(String(selectedStory.id)) ? "Saved to reading list" : "Save to reading list"}</button>
+            <div className="reader-action-row">
+              <button type="button" className="reader-save-button" onClick={() => toggleSave(selectedStory)}><Bookmark size={16} fill={savedIds.includes(String(selectedStory.id)) ? "currentColor" : "none"} />{savedIds.includes(String(selectedStory.id)) ? "Saved to reading list" : "Save to reading list"}</button>
+              <button type="button" className="reader-save-button reader-share-button" onClick={() => handleShareStory(selectedStory)}>{sharedStoryId === String(selectedStory.id) ? <Check size={16} /> : <Share2 size={16} />}{sharedStoryId === String(selectedStory.id) ? "Link copied!" : "Share article"}</button>
+            </div>
           </div>
         </section>
       </div>}
