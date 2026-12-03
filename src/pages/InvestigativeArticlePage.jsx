@@ -1,18 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowUpRight,
+  Calendar,
   Check,
   Clock,
-  ExternalLink,
   Flame,
   Newspaper,
   Share2,
   ShieldCheck,
   Tv,
+  Zap,
 } from "lucide-react";
 import { neonSql } from "../neonClient";
 import { getTrends } from "../api/trendsApi";
+import { useResumeScroll } from "../utils/resumeState";
+import "../styles/InvestigativeArticle.css";
 
 function parseReferences(raw) {
   if (!raw) return [];
@@ -28,13 +32,19 @@ function parseReferences(raw) {
   return [];
 }
 
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 function renderInlineBold(text) {
   const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, i) =>
     part.startsWith("**") && part.endsWith("**") ? (
-      <strong key={i} style={{ color: "#f8fafc" }}>
-        {part.slice(2, -2)}
-      </strong>
+      <strong key={i}>{part.slice(2, -2)}</strong>
     ) : (
       <React.Fragment key={i}>{part}</React.Fragment>
     )
@@ -49,18 +59,7 @@ function renderReportMarkdown(summary) {
   const flushList = (keyPrefix) => {
     if (listItems.length > 0) {
       blocks.push(
-        <ul
-          key={`${keyPrefix}-ul`}
-          style={{
-            margin: "10px 0 18px",
-            paddingLeft: "20px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-            color: "#cbd5e1",
-            lineHeight: 1.7,
-          }}
-        >
+        <ul key={`${keyPrefix}-ul`}>
           {listItems.map((item, idx) => (
             <li key={idx}>{renderInlineBold(item)}</li>
           ))}
@@ -78,22 +77,7 @@ function renderReportMarkdown(summary) {
     }
     if (line.startsWith("### ") || line.startsWith("## ")) {
       flushList(`h-${idx}`);
-      const heading = line.replace(/^#{2,3}\s+/, "");
-      blocks.push(
-        <h2
-          key={`h-${idx}`}
-          style={{
-            margin: "24px 0 10px",
-            fontSize: "19px",
-            fontWeight: 700,
-            color: "#ffffff",
-            borderBottom: "1px solid rgba(255,255,255,0.08)",
-            paddingBottom: "8px",
-          }}
-        >
-          {heading}
-        </h2>
-      );
+      blocks.push(<h2 key={`h-${idx}`}>{line.replace(/^#{2,3}\s+/, "")}</h2>);
       return;
     }
     if (line.startsWith("•") || line.startsWith("- ") || line.startsWith("* ")) {
@@ -101,23 +85,25 @@ function renderReportMarkdown(summary) {
       return;
     }
     flushList(`p-${idx}`);
-    blocks.push(
-      <p
-        key={`p-${idx}`}
-        style={{
-          margin: "0 0 14px",
-          fontSize: "16px",
-          lineHeight: 1.75,
-          color: "#cbd5e1",
-        }}
-      >
-        {renderInlineBold(line)}
-      </p>
-    );
+    blocks.push(<p key={`p-${idx}`}>{renderInlineBold(line)}</p>);
   });
 
   flushList("end");
   return blocks;
+}
+
+function ArticleSkeleton() {
+  return (
+    <div className="ia-skeleton" aria-busy="true" aria-label="Loading investigative report">
+      <div className="ia-sk tag" />
+      <div className="ia-sk title" />
+      <div className="ia-sk title short" />
+      <div className="ia-sk meta" />
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <div key={n} className={`ia-sk line${n % 3 === 2 ? " short" : ""}`} />
+      ))}
+    </div>
+  );
 }
 
 export default function InvestigativeArticlePage() {
@@ -126,11 +112,18 @@ export default function InvestigativeArticlePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
+  const progressRef = useRef(null);
+
+  // Come back to the same spot after a refresh
+  useResumeScroll(`page:article:${id}`, !loading);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError("");
+    setArticle(null);
+    setCoverFailed(false);
 
     (async () => {
       try {
@@ -187,6 +180,29 @@ export default function InvestigativeArticlePage() {
     };
   }, [id]);
 
+  // Reading progress bar
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const bar = progressRef.current;
+      if (!bar) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [article]);
+
   const handleShare = async () => {
     const url = window.location.href;
     const title = article?.topic_name || "Elinity Investigative Report";
@@ -203,265 +219,166 @@ export default function InvestigativeArticlePage() {
     }
   };
 
-  const refs = parseReferences(article?.reference_articles);
+  const refs = parseReferences(article?.reference_articles).filter((r) => r?.url || r?.link);
+  const bodyText = article?.summary || article?.why_trending || "";
+  const readMinutes = useMemo(
+    () => Math.max(1, Math.round(String(bodyText).split(/\s+/).filter(Boolean).length / 220)),
+    [bodyText]
+  );
+  // When there is a full report, show "why it's trending" as a highlighted lead-in
+  const showTrendingCallout = Boolean(article?.summary && article?.why_trending);
+  const created = article?.created_at ? new Date(article.created_at) : null;
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#0b0d12",
-        color: "#f8fafc",
-        padding: "24px 16px 64px",
-        fontFamily: "system-ui, -apple-system, sans-serif",
-      }}
-    >
-      <div style={{ maxWidth: "820px", margin: "0 auto" }}>
-        <header
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            marginBottom: "28px",
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <Link
-              to="/dashboard"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "8px 14px",
-                borderRadius: "999px",
-                border: "1px solid rgba(255,255,255,0.14)",
-                background: "rgba(255,255,255,0.04)",
-                color: "#f8fafc",
-                textDecoration: "none",
-                fontSize: "13px",
-                fontWeight: 600,
-              }}
-            >
+    <div className="ia-page">
+      <div className="ia-progress" aria-hidden="true">
+        <div className="ia-progress-bar" ref={progressRef} />
+      </div>
+
+      <header className="ia-topbar">
+        <div className="ia-topbar-inner">
+          <div className="ia-topbar-left">
+            <Link to="/dashboard" className="ia-brand" aria-label="Elinity home">
+              <span className="ia-brand-e" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              linity
+            </Link>
+            <Link to="/dashboard" className="ia-pill">
               <ArrowLeft size={15} /> Dashboard
             </Link>
-            <Link
-              to="/broadcast"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "8px 14px",
-                borderRadius: "999px",
-                border: "1px solid rgba(225,29,46,0.35)",
-                background: "rgba(225,29,46,0.14)",
-                color: "#fda4af",
-                textDecoration: "none",
-                fontSize: "13px",
-                fontWeight: 600,
-              }}
-            >
-              <Tv size={15} /> Watch Broadcasts
+            <Link to="/broadcast" className="ia-pill accent">
+              <Tv size={15} /> <span>Watch<span className="ia-label-long"> Broadcasts</span></span>
             </Link>
           </div>
 
-          {article && (
-            <button
-              type="button"
-              onClick={handleShare}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "8px 14px",
-                borderRadius: "999px",
-                border: "1px solid rgba(255,255,255,0.14)",
-                background: "rgba(255,255,255,0.06)",
-                color: "#f8fafc",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: 600,
-              }}
-            >
-              {copied ? <Check size={15} color="#4ade80" /> : <Share2 size={15} />}
-              {copied ? "Link copied!" : "Share"}
-            </button>
-          )}
-        </header>
-
-        {loading && (
-          <div
-            style={{
-              padding: "48px 24px",
-              textAlign: "center",
-              borderRadius: "20px",
-              border: "1px solid rgba(255,255,255,0.08)",
-              background: "#131720",
-              color: "#94a3b8",
-            }}
-          >
-            Loading verified investigative dossier #{id}...
+          <div className="ia-topbar-right">
+            {article && (
+              <button type="button" onClick={handleShare} className={`ia-pill${copied ? " done" : ""}`}>
+                {copied ? <Check size={15} /> : <Share2 size={15} />}
+                {copied ? "Copied" : "Share"}
+              </button>
+            )}
           </div>
-        )}
+        </div>
+      </header>
+
+      <main className="ia-shell">
+        {loading && <ArticleSkeleton />}
 
         {!loading && error && (
-          <div
-            style={{
-              padding: "40px 24px",
-              textAlign: "center",
-              borderRadius: "20px",
-              border: "1px solid rgba(225,29,46,0.3)",
-              background: "#131720",
-            }}
-          >
-            <Newspaper size={32} style={{ color: "#e11d2e", marginBottom: "10px" }} />
-            <h1 style={{ margin: "0 0 8px", fontSize: "20px" }}>Report Unavailable</h1>
-            <p style={{ margin: "0 0 20px", color: "#94a3b8" }}>{error}</p>
-            <Link
-              to="/dashboard"
-              style={{
-                display: "inline-block",
-                padding: "10px 18px",
-                borderRadius: "999px",
-                background: "#e11d2e",
-                color: "#fff",
-                textDecoration: "none",
-                fontWeight: 600,
-                fontSize: "14px",
-              }}
-            >
-              Explore Latest News
+          <div className="ia-error" role="alert">
+            <div className="ia-error-icon">
+              <Newspaper size={26} />
+            </div>
+            <h1>Report unavailable</h1>
+            <p>{error}</p>
+            <Link to="/dashboard" className="ia-pill accent">
+              Explore latest news
             </Link>
           </div>
         )}
 
         {!loading && article && (
-          <article
-            style={{
-              borderRadius: "24px",
-              border: "1px solid rgba(255,255,255,0.1)",
-              background: "#131720",
-              overflow: "hidden",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.45)",
-            }}
-          >
-            {article.image_url && (
-              <div style={{ width: "100%", maxHeight: "420px", overflow: "hidden", background: "#090b10" }}>
+          <article>
+            <header className="ia-hero">
+              <div className="ia-eyebrow">
+                <span className="ia-tag pillar">
+                  <ShieldCheck size={13} /> {article.pillar || "Investigative Dossier"}
+                </span>
+                {article.velocity_score != null && (
+                  <span className="ia-tag velocity">
+                    <Flame size={13} /> {Number(article.velocity_score).toFixed(1)}x velocity
+                  </span>
+                )}
+              </div>
+
+              <h1 className="ia-title">{article.topic_name}</h1>
+
+              <div className="ia-meta">
+                {created && (
+                  <span title={created.toLocaleString()}>
+                    <Calendar size={14} />
+                    {created.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
+                  </span>
+                )}
+                <span>
+                  <Clock size={14} /> {readMinutes} min read
+                </span>
+                {refs.length > 0 && (
+                  <span>
+                    <ShieldCheck size={14} /> {refs.length} corroborating source{refs.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+            </header>
+
+            {article.image_url && !coverFailed && (
+              <figure className="ia-cover" style={{ margin: "8px auto 0" }}>
                 <img
                   src={article.image_url}
                   alt={article.topic_name}
-                  style={{ width: "100%", height: "100%", maxHeight: "420px", objectFit: "cover", display: "block" }}
+                  onError={() => setCoverFailed(true)}
                 />
-              </div>
+              </figure>
             )}
 
-            <div style={{ padding: "28px 28px 36px" }}>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center", marginBottom: "14px" }}>
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "5px",
-                    padding: "4px 10px",
-                    borderRadius: "999px",
-                    background: "rgba(225,29,46,0.18)",
-                    color: "#fda4af",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  <ShieldCheck size={14} /> {article.pillar || "Investigative Dossier"}
-                </span>
-                {article.velocity_score != null && (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      padding: "4px 10px",
-                      borderRadius: "999px",
-                      background: "rgba(251,146,60,0.15)",
-                      color: "#fdba74",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                    }}
-                  >
-                    <Flame size={13} /> {Number(article.velocity_score).toFixed(1)}x Velocity
-                  </span>
-                )}
-                {article.created_at && (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      color: "#94a3b8",
-                      fontSize: "12px",
-                    }}
-                  >
-                    <Clock size={13} /> {new Date(article.created_at).toLocaleString()}
-                  </span>
-                )}
-              </div>
+            <div className="ia-body">
+              {showTrendingCallout && (
+                <aside className="ia-trending">
+                  <div className="ia-trending-label">
+                    <Zap size={13} /> Why it&apos;s trending
+                  </div>
+                  <p>{article.why_trending}</p>
+                </aside>
+              )}
 
-              <h1 style={{ margin: "0 0 18px", fontSize: "28px", lineHeight: 1.28, fontWeight: 800, color: "#fff" }}>
-                {article.topic_name}
-              </h1>
-
-              <div>{renderReportMarkdown(article.summary || article.why_trending)}</div>
+              <div className="ia-prose">{renderReportMarkdown(bodyText)}</div>
 
               {refs.length > 0 && (
-                <section
-                  style={{
-                    marginTop: "28px",
-                    paddingTop: "20px",
-                    borderTop: "1px solid rgba(255,255,255,0.1)",
-                  }}
-                >
-                  <h3 style={{ margin: "0 0 12px", fontSize: "15px", color: "#e2e8f0" }}>
-                    Corroborated Primary Sources ({refs.length})
-                  </h3>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <section className="ia-sources" aria-labelledby="ia-sources-title">
+                  <div className="ia-sources-head">
+                    <h3 id="ia-sources-title">Corroborated primary sources</h3>
+                    <span className="ia-sources-count">{refs.length}</span>
+                  </div>
+                  <p className="ia-sources-sub">Independent reports this dossier draws on. Open the originals to check them yourself.</p>
+                  <div className="ia-source-list">
                     {refs.map((ref, i) => {
-                      const href = ref?.url || ref?.link;
-                      if (!href) return null;
+                      const href = ref.url || ref.link;
+                      const domain = hostOf(href);
+                      const name = ref.source || domain;
                       return (
-                        <a
-                          key={i}
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: "10px",
-                            padding: "10px 14px",
-                            borderRadius: "10px",
-                            border: "1px solid rgba(255,255,255,0.08)",
-                            background: "rgba(255,255,255,0.03)",
-                            color: "#93c5fd",
-                            textDecoration: "none",
-                            fontSize: "13px",
-                          }}
-                        >
-                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {ref.title || ref.source || href}
+                        <a key={i} className="ia-source" href={href} target="_blank" rel="noreferrer">
+                          <span className="ia-source-badge" aria-hidden="true">{String(name).charAt(0)}</span>
+                          <span className="ia-source-text">
+                            <span className="ia-source-title">{ref.title || name}</span>
+                            <span className="ia-source-domain">{name === domain ? domain : `${name} · ${domain}`}</span>
                           </span>
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", flexShrink: 0, fontWeight: 600 }}>
-                            {ref.source || "Read"} <ExternalLink size={13} />
-                          </span>
+                          <ArrowUpRight className="ia-source-arrow" size={18} />
                         </a>
                       );
                     })}
                   </div>
                 </section>
               )}
+
+              <div className="ia-end">
+                <p>You&apos;ve reached the end of this dossier.</p>
+                <div className="ia-end-actions">
+                  <Link to="/dashboard" className="ia-pill">
+                    <ArrowLeft size={15} /> Back to the feed
+                  </Link>
+                  <Link to="/broadcast" className="ia-pill accent">
+                    <Tv size={15} /> Watch broadcasts
+                  </Link>
+                </div>
+              </div>
             </div>
           </article>
         )}
-      </div>
+      </main>
     </div>
   );
 }
