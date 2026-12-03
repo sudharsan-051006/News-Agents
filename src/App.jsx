@@ -8,6 +8,7 @@ import UpdatePassword from "./pages/UpdatePassword";
 import Dashboard from "./pages/Dashboard";
 import TrendingAgentsPage from "./pages/TrendingAgentsPage";
 import BroadcastPage from "./pages/BroadcastPage";
+import InvestigativeArticlePage from "./pages/InvestigativeArticlePage";
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
         <Route path="/updatepassword" element={<UpdatePassword />} />
         <Route path="/how-trending-works" element={<TrendingAgentsPage />} />
         <Route path="/trending-agents" element={<Navigate to="/how-trending-works" replace />} />
+        <Route path="/article/:id" element={<InvestigativeArticlePage />} />
 
         <Route
           path="/dashboard"
