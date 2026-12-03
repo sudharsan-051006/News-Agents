@@ -10,7 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  FileText,
   Film,
+  Flame,
   FolderCog,
   Globe2,
   Image as ImageIcon,
@@ -514,6 +516,9 @@ export default function Dashboard() {
   const [journals, setJournals] = useState([]);
   const [journalsLoading, setJournalsLoading] = useState(false);
   const [journalsError, setJournalsError] = useState("");
+  const [investigativeArticles, setInvestigativeArticles] = useState([]);
+  const [articlesLoading, setArticlesLoading] = useState(false);
+  const [articlesError, setArticlesError] = useState("");
   const [selectedStory, setSelectedStory] = useResumeState("story", null);
   const readerRef = useRef(null);
   useResumeElementScroll(readerRef, selectedStory ? `reader:${selectedStory.id}` : null);
@@ -818,6 +823,47 @@ export default function Dashboard() {
         setJournals(data || []);
       }
       setJournalsLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [categoryView]);
+
+  // Load Investigative Dossier Articles from Neon topic_snapshots when opening Articles Home
+  useEffect(() => {
+    if (categoryView !== "articles") return undefined;
+    let cancelled = false;
+    (async () => {
+      setArticlesLoading(true);
+      setArticlesError("");
+      try {
+        let rows = [];
+        if (neonSql) {
+          rows = await neonSql`
+            SELECT id, topic_name, pillar, velocity_score, summary, why_trending, image_url, created_at
+            FROM topic_snapshots
+            WHERE summary ILIKE '%Investigative Dossier%'
+               OR summary ILIKE '%Chronological Timeline%'
+            ORDER BY created_at DESC
+            LIMIT 40
+          `;
+        }
+        if (!rows || rows.length === 0) {
+          const data = await getTrends(100);
+          const list = Array.isArray(data?.trends) ? data.trends : Array.isArray(data) ? data : [];
+          rows = list.filter((t) => {
+            const s = String(t.summary || "");
+            return s.includes("Investigative Dossier") || s.includes("Chronological Timeline");
+          });
+        }
+        if (!cancelled) setInvestigativeArticles(rows || []);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to load investigative articles:", err);
+          setArticlesError("Could not load investigative articles right now.");
+          setInvestigativeArticles([]);
+        }
+      } finally {
+        if (!cancelled) setArticlesLoading(false);
+      }
     })();
     return () => { cancelled = true; };
   }, [categoryView]);
@@ -1174,7 +1220,7 @@ export default function Dashboard() {
   const navItems = [
     { key: "feed", label: "Dashboard", icon: LayoutDashboard },
     { key: "broadcast", label: "Broadcast", icon: Tv, isLive: true },
-    { key: "journals", label: "Journals", icon: BookOpen },
+    { key: "articles", label: "Articles", icon: FileText },
     { key: "public", label: "Public", icon: Globe2 },
     { key: "manage", label: "Manage", icon: FolderCog },
   ];
@@ -1218,6 +1264,7 @@ export default function Dashboard() {
             className={`nav-icon-button${categoryView === "saved" ? " active" : ""}`}
             onClick={() => setCategoryView("saved")}
             aria-label={`Saved newsletters (${savedStories.length})`}
+            title="Saved Newsletters"
           >
             <Bookmark size={18} />
             {savedStories.length > 0 && <span className="nav-badge">{savedStories.length}</span>}
@@ -1246,6 +1293,9 @@ export default function Dashboard() {
                 <div className="account-divider" />
                 <button type="button" role="menuitem" className="account-item account-item-mobile" onClick={openAddMedia}>
                   <Newspaper size={16} /> Add RSS Source
+                </button>
+                <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("journals"); setAccountOpen(false); }}>
+                  <BookOpen size={16} /> Journals
                 </button>
                 <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("saved"); setAccountOpen(false); }}>
                   <Bookmark size={16} /> Saved Newsletters{savedStories.length ? ` (${savedStories.length})` : ""}
@@ -1518,6 +1568,83 @@ export default function Dashboard() {
               )}
             </section>
           </div>
+        ) : categoryView === "articles" ? (
+          <section className="category-view">
+            <div className="saved-panel">
+              <div className="section-heading">
+                <div>
+                  <span className="eyebrow">INVESTIGATIVE DOSSIERS</span>
+                  <h2>Articles Home</h2>
+                </div>
+                <span className="story-count">{investigativeArticles.length} articles</span>
+              </div>
+              {articlesLoading && <div className="empty-state"><p>Loading investigative articles...</p></div>}
+              {articlesError && <div className="empty-state"><p>{articlesError}</p></div>}
+              {!articlesLoading && !articlesError && investigativeArticles.length === 0 && (
+                <div className="empty-state">
+                  <FileText size={28} />
+                  <h3>No investigative articles yet</h3>
+                  <p>AI-synthesized dossiers from trending incidents will appear here.</p>
+                </div>
+              )}
+              {!articlesLoading && !articlesError && investigativeArticles.length > 0 && (
+                <div className="story-grid">
+                  {investigativeArticles.map((art) => {
+                    const fallbackImage = PILLAR_DEFAULT_IMAGES[art.pillar] || PILLAR_DEFAULT_IMAGES["General News"];
+                    const cleanSnippet = String(art.why_trending || art.summary || "")
+                      .replace(/#{1,6}\s*/g, "")
+                      .replace(/\*\*/g, "")
+                      .slice(0, 140);
+                    return (
+                      <Link
+                        key={art.id}
+                        to={`/article/${art.id}`}
+                        className="story-card"
+                        style={{ textDecoration: "none", color: "inherit", display: "flex", flexDirection: "column" }}
+                      >
+                        <div className="story-image-wrapper">
+                          <img
+                            className="story-image"
+                            src={art.image_url || fallbackImage}
+                            alt={art.topic_name}
+                            loading="lazy"
+                            onError={(event) => {
+                              if (event.currentTarget.src !== fallbackImage) {
+                                event.currentTarget.src = fallbackImage;
+                              }
+                            }}
+                          />
+                        </div>
+                        <div className="story-card-content">
+                          <div className="story-meta-top">
+                            <span>{art.pillar || "Investigative"}</span>
+                            {art.velocity_score != null && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "3px", color: "#fb923c" }}>
+                                <Flame size={12} /> {Number(art.velocity_score).toFixed(1)}x
+                              </span>
+                            )}
+                          </div>
+                          <div className="story-title-button" style={{ marginBottom: "6px" }}>
+                            {art.topic_name}
+                          </div>
+                          {cleanSnippet && (
+                            <p style={{ margin: "0 0 8px", fontSize: "12px", lineHeight: 1.5, color: "var(--muted)" }}>
+                              {cleanSnippet}...
+                            </p>
+                          )}
+                          <div className="story-byline">
+                            <span>Dossier #{art.id}</span>
+                            <span className="meta-dot">·</span>
+                            <span>{art.created_at ? formatTime(art.created_at) : "Recent"}</span>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
         ) : categoryView === "broadcast" ? (
           <BroadcastCenter initialVideoId={selectedBroadcastId} />
         ) : categoryView !== "feed" ? (
@@ -1666,9 +1793,6 @@ export default function Dashboard() {
                   </div>
                 </section>
               )}
-              <div className="rightbar-footer">
-                Made for curious minds <span>·</span> <Link to="/how-trending-works" style={{ color: "var(--accent, #e11d2e)", textDecoration: "none", fontWeight: 600 }}>How Trending Works ↗</Link> <span>·</span> Elinity
-              </div>
             </aside>
           </div>
         )}
@@ -1687,14 +1811,6 @@ export default function Dashboard() {
             <span>{label}</span>
           </button>
         ))}
-        <button
-          type="button"
-          className={`dock-item${categoryView === "saved" ? " active" : ""}`}
-          onClick={() => setCategoryView("saved")}
-        >
-          <Bookmark size={20} strokeWidth={1.8} />
-          <span>Saved</span>
-        </button>
       </nav>
       {showAddMedia && <div className="reader-backdrop add-media-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !mediaBusy) setShowAddMedia(false); }}>
         <section className="article-reader add-media-dialog" role="dialog" aria-modal="true" aria-labelledby="add-media-title">
