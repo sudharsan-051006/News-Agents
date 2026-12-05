@@ -13,9 +13,14 @@ import { supabase } from "../supabaseClient";
 // LocalStorage keys for offline / guest fallback
 const LS_LIKES_PREFIX = "elinity_likes_";
 const LS_SHARES_PREFIX = "elinity_shares_";
+const LS_SHARED_PREFIX = "elinity_shared_";
 const LS_VIEWS_PREFIX = "elinity_views_";
+const LS_VIEWED_PREFIX = "elinity_viewed_";
 const LS_SAVED_KEY = "elinity_saved_broadcasts";
 const LS_COMMENTS_PREFIX = "elinity_comments_";
+
+const isTimestampId = (val) =>
+  typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val);
 
 const getUserDisplay = (user) => {
   const username =
@@ -54,35 +59,37 @@ const mapCommentRow = (row) => ({
  * Fetch interactions (likes count, liked status, comments, shares, views) directly from Supabase
  */
 export async function getBroadcastInteractions(videoId, videoName, user) {
-  const resolvedName = videoName || `${videoId}.mp4`;
+  const resolvedId = String(videoId || "");
+  const resolvedName = videoName || `${resolvedId}.mp4`;
 
-  try {
+  if (isTimestampId(resolvedId)) {
+    try {
     const [likesRes, userLikeRes, commentsRes, sharesRes, viewsRes] = await Promise.all([
       supabase
         .from("broadcast_likes")
         .select("id", { count: "exact", head: true })
-        .eq("video_name", resolvedName),
+        .eq("video_id", resolvedId),
       user?.id
         ? supabase
             .from("broadcast_likes")
             .select("id")
-            .eq("video_name", resolvedName)
+            .eq("video_id", resolvedId)
             .eq("user_id", user.id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
       supabase
         .from("broadcast_comments")
         .select("id, user_id, username, handle, content, is_edited, created_at, updated_at")
-        .eq("video_name", resolvedName)
+        .eq("video_id", resolvedId)
         .order("created_at", { ascending: false }),
       supabase
         .from("broadcast_shares")
         .select("id", { count: "exact", head: true })
-        .eq("video_name", resolvedName),
+        .eq("video_id", resolvedId),
       supabase
         .from("broadcast_views")
         .select("id", { count: "exact", head: true })
-        .eq("video_name", resolvedName),
+        .eq("video_id", resolvedId),
     ]);
 
     if (
@@ -104,6 +111,7 @@ export async function getBroadcastInteractions(videoId, videoName, user) {
     }
   } catch (err) {
     console.warn("Supabase interactions fetch fallback:", err);
+  }
   }
 
   // Offline / fallback cache
@@ -128,29 +136,30 @@ export async function getBroadcastInteractions(videoId, videoName, user) {
  * Toggle Like for a broadcast video directly in Supabase `broadcast_likes`
  */
 export async function toggleBroadcastLike(videoId, videoName, user, isLiked) {
-  const resolvedName = videoName || `${videoId}.mp4`;
+  const resolvedId = String(videoId || "");
+  const resolvedName = videoName || `${resolvedId}.mp4`;
   const { username } = getUserDisplay(user);
 
-  localStorage.setItem(`${LS_LIKES_PREFIX}${videoId}`, String(isLiked));
+  localStorage.setItem(`${LS_LIKES_PREFIX}${resolvedId}`, String(isLiked));
 
-  if (user?.id) {
+  if (user?.id && isTimestampId(resolvedId)) {
     try {
       if (isLiked) {
         const { error } = await supabase.from("broadcast_likes").upsert(
           {
-            video_id: videoId,
+            video_id: resolvedId,
             video_name: resolvedName,
             user_id: user.id,
             username,
           },
-          { onConflict: "video_name,user_id" }
+          { onConflict: "video_id,user_id" }
         );
         if (error) console.warn("Supabase broadcast_likes upsert warning:", error);
       } else {
         const { error } = await supabase
           .from("broadcast_likes")
           .delete()
-          .eq("video_name", resolvedName)
+          .eq("video_id", resolvedId)
           .eq("user_id", user.id);
         if (error) console.warn("Supabase broadcast_likes delete warning:", error);
       }
@@ -158,7 +167,7 @@ export async function toggleBroadcastLike(videoId, videoName, user, isLiked) {
       const { count } = await supabase
         .from("broadcast_likes")
         .select("id", { count: "exact", head: true })
-        .eq("video_name", resolvedName);
+        .eq("video_id", resolvedId);
 
       return { success: true, has_liked: isLiked, likes_count: count ?? 0 };
     } catch (err) {
@@ -177,7 +186,7 @@ export async function postBroadcastComment(videoId, videoName, user, content) {
   const trimmed = content.trim();
   const { username, handle } = getUserDisplay(user);
 
-  if (user?.id && trimmed) {
+  if (user?.id && trimmed && isTimestampId(String(videoId || ""))) {
     try {
       const { data, error } = await supabase
         .from("broadcast_comments")
@@ -225,7 +234,7 @@ export async function postBroadcastComment(videoId, videoName, user, content) {
 export async function editBroadcastComment(videoId, videoName, user, commentId, newContent) {
   const trimmed = newContent.trim();
 
-  if (user?.id && trimmed) {
+  if (user?.id && trimmed && isTimestampId(String(videoId || ""))) {
     try {
       const { error } = await supabase
         .from("broadcast_comments")
@@ -256,63 +265,113 @@ export async function editBroadcastComment(videoId, videoName, user, commentId, 
 }
 
 /**
- * Record a Share directly in Supabase `broadcast_shares`
+ * Record a unique Share per user directly in Supabase `broadcast_shares`
  */
 export async function recordBroadcastShare(videoId, videoName, user) {
-  const resolvedName = videoName || `${videoId}.mp4`;
-  const nextLocalShares =
-    (parseInt(localStorage.getItem(`${LS_SHARES_PREFIX}${videoId}`) || "0", 10) || 0) + 1;
-  localStorage.setItem(`${LS_SHARES_PREFIX}${videoId}`, String(nextLocalShares));
+  const resolvedId = String(videoId || "");
+  const resolvedName = videoName || `${resolvedId}.mp4`;
+  const sharerKey = `${LS_SHARED_PREFIX}${resolvedId}_${user?.id || "guest"}`;
+  const alreadySharedLocally = localStorage.getItem(sharerKey) === "true";
 
-  try {
-    const { error } = await supabase.from("broadcast_shares").insert({
-      video_id: videoId,
-      video_name: resolvedName,
-      user_id: user?.id || null,
-    });
+  let localShares = parseInt(localStorage.getItem(`${LS_SHARES_PREFIX}${resolvedId}`) || "0", 10) || 0;
+  if (!alreadySharedLocally) {
+    localShares += 1;
+    localStorage.setItem(`${LS_SHARES_PREFIX}${resolvedId}`, String(localShares));
+    localStorage.setItem(sharerKey, "true");
+  }
 
-    if (!error) {
+  if (isTimestampId(resolvedId)) {
+    try {
+      let alreadySharedInDb = false;
+      if (user?.id) {
+        const { data: existingShare } = await supabase
+          .from("broadcast_shares")
+          .select("id")
+          .eq("video_id", resolvedId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        alreadySharedInDb = Boolean(existingShare);
+      } else {
+        alreadySharedInDb = alreadySharedLocally;
+      }
+
+      if (!alreadySharedInDb) {
+        const { error } = await supabase.from("broadcast_shares").insert({
+          video_id: resolvedId,
+          video_name: resolvedName,
+          user_id: user?.id || null,
+        });
+        if (error && error.code !== "23505") {
+          console.warn("Supabase share insert warning:", error);
+        }
+      }
+
       const { count } = await supabase
         .from("broadcast_shares")
         .select("id", { count: "exact", head: true })
-        .eq("video_name", resolvedName);
-      return { success: true, shares_count: count ?? nextLocalShares };
+        .eq("video_id", resolvedId);
+      return { success: true, shares_count: count ?? localShares };
+    } catch (err) {
+      console.warn("Supabase share insert failed:", err);
     }
-  } catch (err) {
-    console.warn("Supabase share insert failed:", err);
   }
 
-  return { success: true, shares_count: nextLocalShares };
+  return { success: true, shares_count: localShares };
 }
 
 /**
- * Record a Video View directly in Supabase `broadcast_views`
+ * Record a unique Video View per user directly in Supabase `broadcast_views`
  */
 export async function recordBroadcastView(videoId, videoName, user) {
-  const resolvedName = videoName || `${videoId}.mp4`;
-  const nextLocalViews =
-    (parseInt(localStorage.getItem(`${LS_VIEWS_PREFIX}${videoId}`) || "0", 10) || 0) + 1;
-  localStorage.setItem(`${LS_VIEWS_PREFIX}${videoId}`, String(nextLocalViews));
+  const resolvedId = String(videoId || "");
+  const resolvedName = videoName || `${resolvedId}.mp4`;
+  const viewerKey = `${LS_VIEWED_PREFIX}${resolvedId}_${user?.id || "guest"}`;
+  const alreadyViewedLocally = localStorage.getItem(viewerKey) === "true";
 
-  try {
-    const { error } = await supabase.from("broadcast_views").insert({
-      video_id: videoId,
-      video_name: resolvedName,
-      user_id: user?.id || null,
-    });
+  let localViews = parseInt(localStorage.getItem(`${LS_VIEWS_PREFIX}${resolvedId}`) || "0", 10) || 0;
+  if (!alreadyViewedLocally) {
+    localViews += 1;
+    localStorage.setItem(`${LS_VIEWS_PREFIX}${resolvedId}`, String(localViews));
+    localStorage.setItem(viewerKey, "true");
+  }
 
-    if (!error) {
+  if (isTimestampId(resolvedId)) {
+    try {
+      let alreadyViewedInDb = false;
+      if (user?.id) {
+        const { data: existingView } = await supabase
+          .from("broadcast_views")
+          .select("id")
+          .eq("video_id", resolvedId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        alreadyViewedInDb = Boolean(existingView);
+      } else {
+        alreadyViewedInDb = alreadyViewedLocally;
+      }
+
+      if (!alreadyViewedInDb) {
+        const { error } = await supabase.from("broadcast_views").insert({
+          video_id: resolvedId,
+          video_name: resolvedName,
+          user_id: user?.id || null,
+        });
+        if (error && error.code !== "23505") {
+          console.warn("Supabase view insert warning:", error);
+        }
+      }
+
       const { count } = await supabase
         .from("broadcast_views")
         .select("id", { count: "exact", head: true })
-        .eq("video_name", resolvedName);
-      return { success: true, views_count: count ?? nextLocalViews };
+        .eq("video_id", resolvedId);
+      return { success: true, views_count: count ?? localViews };
+    } catch (err) {
+      console.warn("Supabase view insert failed:", err);
     }
-  } catch (err) {
-    console.warn("Supabase view insert failed:", err);
   }
 
-  return { success: true, views_count: nextLocalViews };
+  return { success: true, views_count: localViews };
 }
 
 /**
@@ -337,7 +396,7 @@ export async function saveBroadcastToSupabase(video, user) {
     saved_at: new Date().toISOString(),
   };
 
-  if (user?.id) {
+  if (user?.id && isTimestampId(resolvedId)) {
     try {
       const { error } = await supabase.from("saved_stories").upsert(
         {
@@ -367,7 +426,7 @@ export async function saveBroadcastToSupabase(video, user) {
 export async function removeBroadcastFromSupabase(videoId, user) {
   const storyId = `broadcast_${videoId}`;
 
-  if (user?.id) {
+  if (user?.id && isTimestampId(resolvedId)) {
     try {
       const { error } = await supabase
         .from("saved_stories")
@@ -393,7 +452,7 @@ export async function removeBroadcastFromSupabase(videoId, user) {
 export async function getSavedBroadcasts(user) {
   let savedBroadcasts = [];
 
-  if (user?.id) {
+  if (user?.id && isTimestampId(resolvedId)) {
     try {
       const { data, error } = await supabase
         .from("saved_stories")

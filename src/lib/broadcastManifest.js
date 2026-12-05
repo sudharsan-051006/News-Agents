@@ -1,5 +1,10 @@
+import { supabase } from "../supabaseClient";
+
 export const BROADCAST_CDN_BASE =
   "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/public/news_videos";
+
+const isTimestampId = (val) =>
+  typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val);
 
 /**
  * Normalize raw manifest editions into consistent broadcast video items.
@@ -12,8 +17,11 @@ export function normalizeManifestEditions(manifest) {
   return manifest.editions.map((ed) => {
     const filename = ed.filename || `${ed.id}.mp4`;
     const stem = filename.replace(/\.mp4$/i, "");
+    const timestampId = ed.updated_at || ed.created_at || ed.id;
     return {
       ...ed,
+      id: String(timestampId),
+      stem: ed.stem || stem,
       video_name: ed.video_name || filename,
       videoUrl: ed.videoUrl || `${BROADCAST_CDN_BASE}/${filename}`,
       thumbnailUrl: ed.thumbnailUrl || `${BROADCAST_CDN_BASE}/thumbnails/${stem}.jpg`,
@@ -27,16 +35,42 @@ export function normalizeManifestEditions(manifest) {
  */
 export async function fetchBroadcastManifest() {
   const manifestUrl = `${BROADCAST_CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
+  let editions = [];
   try {
     const res = await fetch(manifestUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const manifest = await res.json();
-    return normalizeManifestEditions(manifest);
+    editions = normalizeManifestEditions(manifest);
   } catch (err) {
     console.warn("Live Supabase CDN manifest fetch failed, trying local mirror:", err);
     const localRes = await fetch(`/broadcast/broadcast_manifest.json?t=${Date.now()}`);
     if (!localRes.ok) throw new Error(`Local mirror HTTP ${localRes.status}`);
     const manifest = await localRes.json();
-    return normalizeManifestEditions(manifest);
+    editions = normalizeManifestEditions(manifest);
   }
+
+  // Ensure every video uses its Supabase Storage timestamp as `id` even before manifest re-sync
+  if (editions.some((ed) => !isTimestampId(ed.id))) {
+    try {
+      const { data: storageItems } = await supabase.storage.from("news_videos").list();
+      if (Array.isArray(storageItems) && storageItems.length > 0) {
+        const tsByName = new Map();
+        for (const item of storageItems) {
+          if (item?.name) {
+            const ts = item.updated_at || item.created_at;
+            if (ts) tsByName.set(item.name, ts);
+          }
+        }
+        editions = editions.map((ed) => {
+          if (isTimestampId(ed.id)) return ed;
+          const ts = tsByName.get(ed.video_name) || tsByName.get(ed.filename);
+          return ts ? { ...ed, id: String(ts) } : ed;
+        });
+      }
+    } catch (e) {
+      console.warn("Could not resolve storage timestamps for manifest:", e);
+    }
+  }
+
+  return editions;
 }

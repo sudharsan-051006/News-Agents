@@ -340,13 +340,13 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     };
   }, [activeVideo?.id, currentVideoName, currentUser]);
 
-  // Record a view once per video watch session
+  // Record a view once per user/video
   useEffect(() => {
     if (activeView !== "watch" || !activeVideo?.id) return;
-    if (lastViewedVideoIdRef.current === activeVideo.id) return;
-    lastViewedVideoIdRef.current = activeVideo.id;
+    const viewSessionKey = `${activeVideo.id}_${currentUser?.id || "guest"}`;
+    if (lastViewedVideoIdRef.current === viewSessionKey) return;
+    lastViewedVideoIdRef.current = viewSessionKey;
 
-    setViewsCount((prev) => prev + 1);
     recordBroadcastView(activeVideo.id, currentVideoName, currentUser).then((res) => {
       if (res && typeof res.views_count === "number") {
         setViewsCount(res.views_count);
@@ -448,11 +448,10 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     }
   };
 
-  // Share (copies direct Supabase Storage video URL)
+  // Share (copies direct Supabase Storage video URL, counts once per user/video)
   const handleShare = async () => {
     if (!activeVideo) return;
     const shareUrl = activeVideo.videoUrl || window.location.href;
-    setSharesCount((prev) => prev + 1);
     recordBroadcastShare(activeVideo.id, currentVideoName, currentUser).then((res) => {
       if (res && typeof res.shares_count === "number") {
         setSharesCount(res.shares_count);
@@ -600,7 +599,9 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     } else if (effectiveCategory === "shorts") {
       matchesCategory = v.categoryKey === "shorts";
     } else if (effectiveCategory === "latest") {
-      matchesCategory = v.id.includes("latest") || v.publishedAgo?.includes("Today");
+      matchesCategory =
+        (v.video_name || v.filename || v.id || "").includes("latest") ||
+        v.publishedAgo?.includes("Today");
     }
 
     let matchesSearch = true;
