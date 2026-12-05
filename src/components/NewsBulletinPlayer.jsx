@@ -32,6 +32,7 @@ import {
   postBroadcastComment,
   editBroadcastComment,
   recordBroadcastShare,
+  recordBroadcastView,
   saveBroadcastToSupabase,
   removeBroadcastFromSupabase,
   getSavedBroadcasts,
@@ -191,12 +192,15 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
   // Authenticated user
   const [currentUser, setCurrentUser] = useState(null);
 
-  // Likes, shares, and saved state
-  const [likesCount, setLikesCount] = useState(1420);
+  // Likes, shares, views, and saved state
+  const [likesCount, setLikesCount] = useState(0);
+  const [sharesCount, setSharesCount] = useState(0);
+  const [viewsCount, setViewsCount] = useState(0);
   const [hasLiked, setHasLiked] = useState(false);
   const [hasDisliked, setHasDisliked] = useState(false);
   const [savedBroadcasts, setSavedBroadcasts] = useState([]);
   const [toastMessage, setToastMessage] = useState("");
+  const lastViewedVideoIdRef = useRef(null);
 
   // Comments & Comment Editing
   const [comments, setComments] = useState([]);
@@ -313,7 +317,9 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     getBroadcastInteractions(activeVideo.id, currentVideoName, currentUser)
       .then((data) => {
         if (isMounted && data) {
-          setLikesCount(data.likes_count || 1420);
+          setLikesCount(data.likes_count ?? 0);
+          setSharesCount(data.shares_count ?? 0);
+          setViewsCount(data.views_count ?? 0);
           setHasLiked(Boolean(data.has_liked));
           setHasDisliked(Boolean(data.has_disliked));
           setComments(Array.isArray(data.comments) ? data.comments : []);
@@ -321,7 +327,9 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
       })
       .catch(() => {
         if (isMounted) {
-          setLikesCount(1420);
+          setLikesCount(0);
+          setSharesCount(0);
+          setViewsCount(0);
           setHasLiked(false);
           setHasDisliked(false);
         }
@@ -331,6 +339,20 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
       isMounted = false;
     };
   }, [activeVideo?.id, currentVideoName, currentUser]);
+
+  // Record a view once per video watch session
+  useEffect(() => {
+    if (activeView !== "watch" || !activeVideo?.id) return;
+    if (lastViewedVideoIdRef.current === activeVideo.id) return;
+    lastViewedVideoIdRef.current = activeVideo.id;
+
+    setViewsCount((prev) => prev + 1);
+    recordBroadcastView(activeVideo.id, currentVideoName, currentUser).then((res) => {
+      if (res && typeof res.views_count === "number") {
+        setViewsCount(res.views_count);
+      }
+    });
+  }, [activeView, activeVideo?.id, currentVideoName, currentUser]);
 
   // Load timeline chapters for active video
   useEffect(() => {
@@ -426,15 +448,21 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     }
   };
 
-  // Share
-  const handleShare = () => {
+  // Share (copies direct Supabase Storage video URL)
+  const handleShare = async () => {
     if (!activeVideo) return;
-    recordBroadcastShare(activeVideo.id, currentVideoName, currentUser);
+    const shareUrl = activeVideo.videoUrl || window.location.href;
+    setSharesCount((prev) => prev + 1);
+    recordBroadcastShare(activeVideo.id, currentVideoName, currentUser).then((res) => {
+      if (res && typeof res.shares_count === "number") {
+        setSharesCount(res.shares_count);
+      }
+    });
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      showToast("Broadcast link copied to clipboard!");
+      await navigator.clipboard.writeText(shareUrl).catch(() => {});
+      showToast("Supabase video link copied to clipboard!");
     } else {
-      showToast("Broadcast link ready to share!");
+      showToast("Supabase video link ready to share!");
     }
   };
 
@@ -877,10 +905,11 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
                           type="button"
                           className="yt-action-pill-btn"
                           onClick={handleShare}
-                          title="Share broadcast link"
+                          title="Copy Supabase video link"
                         >
                           <Share2 size={16} />
                           <span>Share</span>
+                          <span>{sharesCount.toLocaleString()}</span>
                         </button>
 
                         {/* Save to Supabase `saved_stories` */}
@@ -912,6 +941,10 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
                     {/* Description Box */}
                     <div className="yt-description-box">
                       <div className="yt-desc-header">
+                        <strong>
+                          {viewsCount.toLocaleString()} {viewsCount === 1 ? "view" : "views"}
+                        </strong>
+                        <span className="yt-dot-sep">•</span>
                         <strong>{activeVideo.views || "25 Verified Headlines"}</strong>
                         <span className="yt-dot-sep">•</span>
                         <strong>{activeVideo.publishedAgo || activeVideo.publishedAt}</strong>

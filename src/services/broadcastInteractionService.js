@@ -15,6 +15,8 @@ const CDN_BASE = "https://atonkzxonfemlctmtdvo.supabase.co/storage/v1/object/pub
 
 // LocalStorage keys for instant offline-resilient caching
 const LS_LIKES_PREFIX = "elinity_likes_";
+const LS_SHARES_PREFIX = "elinity_shares_";
+const LS_VIEWS_PREFIX = "elinity_views_";
 const LS_SAVED_KEY = "elinity_saved_broadcasts";
 const LS_COMMENTS_PREFIX = "elinity_comments_";
 
@@ -66,14 +68,17 @@ export async function getBroadcastInteractions(videoId, videoName, user) {
   // 3. Fallback to local cache
   const localComments = JSON.parse(localStorage.getItem(`${LS_COMMENTS_PREFIX}${videoId}`) || "[]");
   const localLiked = localStorage.getItem(`${LS_LIKES_PREFIX}${videoId}`) === "true";
+  const localShares = parseInt(localStorage.getItem(`${LS_SHARES_PREFIX}${videoId}`) || "0", 10) || 0;
+  const localViews = parseInt(localStorage.getItem(`${LS_VIEWS_PREFIX}${videoId}`) || "0", 10) || 0;
 
   return {
     video_id: videoId,
     video_name: videoName || `${videoId}.mp4`,
-    likes_count: 1420 + (localLiked ? 1 : 0),
+    likes_count: localLiked ? 1 : 0,
     has_liked: localLiked,
     has_disliked: false,
-    shares_count: 48,
+    shares_count: localShares,
+    views_count: localViews,
     comments: localComments,
   };
 }
@@ -214,8 +219,12 @@ export async function editBroadcastComment(videoId, videoName, user, commentId, 
  * Record a Share
  */
 export async function recordBroadcastShare(videoId, videoName, user) {
+  const nextLocalShares =
+    (parseInt(localStorage.getItem(`${LS_SHARES_PREFIX}${videoId}`) || "0", 10) || 0) + 1;
+  localStorage.setItem(`${LS_SHARES_PREFIX}${videoId}`, String(nextLocalShares));
+
   try {
-    await fetch(`${API_BASE}/api/broadcast/share`, {
+    const res = await fetch(`${API_BASE}/api/broadcast/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -225,9 +234,39 @@ export async function recordBroadcastShare(videoId, videoName, user) {
       }),
       signal: AbortSignal.timeout(3000),
     });
+    if (res.ok) return await res.json();
   } catch (err) {
     // silently ignore offline share count
   }
+
+  return { success: true, shares_count: nextLocalShares };
+}
+
+/**
+ * Record a Video View
+ */
+export async function recordBroadcastView(videoId, videoName, user) {
+  const nextLocalViews =
+    (parseInt(localStorage.getItem(`${LS_VIEWS_PREFIX}${videoId}`) || "0", 10) || 0) + 1;
+  localStorage.setItem(`${LS_VIEWS_PREFIX}${videoId}`, String(nextLocalViews));
+
+  try {
+    const res = await fetch(`${API_BASE}/api/broadcast/view`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        video_id: videoId,
+        video_name: videoName || `${videoId}.mp4`,
+        user_id: user?.id || "guest",
+      }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) return await res.json();
+  } catch (err) {
+    // silently ignore offline view count
+  }
+
+  return { success: true, views_count: nextLocalViews };
 }
 
 /**

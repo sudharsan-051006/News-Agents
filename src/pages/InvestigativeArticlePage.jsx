@@ -326,15 +326,6 @@ export default function InvestigativeArticlePage() {
             )}
 
             <div className="ia-body">
-              {showTrendingCallout && (
-                <aside className="ia-trending">
-                  <div className="ia-trending-label">
-                    <Zap size={13} /> Why it&apos;s trending
-                  </div>
-                  <p>{article.why_trending}</p>
-                </aside>
-              )}
-
               <div className="ia-prose">{renderReportMarkdown(bodyText)}</div>
 
               {refs.length > 0 && (

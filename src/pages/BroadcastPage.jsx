@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard,
   Tv,
@@ -15,6 +15,8 @@ import "../styles/DashboardNav.css";
 
 export default function BroadcastPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialVideoId = searchParams.get("video");
 
   return (
     <div className="news-dashboard" style={{ minHeight: "100vh", background: "#0a0a0a" }}>
@@ -65,7 +67,7 @@ export default function BroadcastPage() {
 
       {/* Main Broadcast Theater Content */}
       <main style={{ padding: "0 0 40px", width: "100%" }}>
-        <BroadcastCenter />
+        <BroadcastCenter initialVideoId={initialVideoId} />
       </main>
 
       <Footer />
