@@ -6,6 +6,38 @@ export const BROADCAST_CDN_BASE =
 const isTimestampId = (val) =>
   typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val);
 
+const formatPublishedAgo = (ed) => {
+  const rawIso = ed.updated_at || ed.created_at || (isTimestampId(ed.id) ? ed.id : null);
+  let dt = rawIso ? new Date(rawIso) : null;
+
+  if ((!dt || Number.isNaN(dt.getTime())) && typeof ed.publishedAt === "string") {
+    const m = ed.publishedAt.match(/(\d{4}-\d{2}-\d{2})\s*•\s*(\d{2}):(\d{2})(AM|PM)/i);
+    if (m) {
+      let hours = parseInt(m[2], 10);
+      const mins = m[3];
+      const ampm = m[4].toUpperCase();
+      if (ampm === "PM" && hours < 12) hours += 12;
+      if (ampm === "AM" && hours === 12) hours = 0;
+      dt = new Date(`${m[1]}T${String(hours).padStart(2, "0")}:${mins}:00+05:30`);
+    }
+  }
+
+  if (!dt || Number.isNaN(dt.getTime())) {
+    return ed.publishedAgo || ed.publishedAt || "";
+  }
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfDate = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  const diffDays = Math.round((startOfToday - startOfDate) / 86400000);
+  const timeStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  if (diffDays === 0) return `Today, ${timeStr}`;
+  if (diffDays === 1) return `Yesterday, ${timeStr}`;
+  const dateStr = dt.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${dateStr}, ${timeStr}`;
+};
+
 /**
  * Normalize raw manifest editions into consistent broadcast video items.
  * Zero hardcoded videos: everything comes from Supabase Storage manifest.
@@ -25,6 +57,7 @@ export function normalizeManifestEditions(manifest) {
       video_name: ed.video_name || filename,
       videoUrl: ed.videoUrl || `${BROADCAST_CDN_BASE}/${filename}`,
       thumbnailUrl: ed.thumbnailUrl || `${BROADCAST_CDN_BASE}/thumbnails/${stem}.jpg`,
+      publishedAgo: formatPublishedAgo(ed),
     };
   });
 }

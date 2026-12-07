@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { clearResume, useResumeElementScroll, useResumeScroll, useResumeState } from "../utils/resumeState";
 import {
   Activity,
@@ -39,6 +39,7 @@ import { neonSql } from "../neonClient";
 import { getTrends } from "../api/trendsApi";
 import CategoriesPanel from "./CategoriesPanel";
 import Footer from "../components/Footer";
+import LoadingScreen from "../components/LoadingScreen";
 import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
 import BroadcastCenter from "../components/BroadcastCenter";
 import { fetchBroadcastManifest } from "../lib/broadcastManifest";
@@ -507,6 +508,7 @@ function StoryCard({ story, onOpen, saved, onToggleSave, onShare, isShared }) {
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useResumeState("tab", "Trending Stories");
   const [categoryView, setCategoryView] = useResumeState("view", "feed");
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTopic, setActiveTopic] = useResumeState("topic", "All Topics");
   const [search, setSearch] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
@@ -531,6 +533,16 @@ export default function Dashboard() {
   const [liveBroadcasts, setLiveBroadcasts] = useState([]);
   const [loadingBroadcasts, setLoadingBroadcasts] = useState(true);
   const [selectedBroadcastId, setSelectedBroadcastId] = useState(null);
+
+  useEffect(() => {
+    const viewParam = searchParams.get("view");
+    const videoParam = searchParams.get("video");
+    if (viewParam === "broadcast" || videoParam) {
+      if (videoParam) setSelectedBroadcastId(videoParam);
+      setCategoryView("broadcast");
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setCategoryView, setSearchParams]);
   const [interestProfile, setInterestProfile] = useState(null);
   const [interestLimit, setInterestLimit] = useState(() => {
     const saved = parseInt(localStorage.getItem("elinity_interest_limit") || "5", 10);
@@ -1709,7 +1721,9 @@ export default function Dashboard() {
               )}
 
               <div className="section-heading" ref={storiesTopRef}><div><span className="eyebrow">CURATED FOR YOU</span><h2>{activeTopic === "All Topics" ? activeTab : activeTopic}</h2></div><span className="story-count">{stories.length} stories <ChevronRight size={15} /></span></div>
-              {loadingStories && <div className="empty-state"><p>Loading articles from Supabase...</p></div>}
+              {loadingStories && stories.length === 0 && (
+                <LoadingScreen label="Loading your news..." />
+              )}
               <div className="story-grid">{pagedStories.map((story) => <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved={savedIds.includes(String(story.id))} onToggleSave={toggleSave} onShare={handleShareStory} isShared={sharedStoryId === String(story.id)} />)}</div>
               {totalPages > 1 && (
                 <nav className="pagination" aria-label="Story pages">

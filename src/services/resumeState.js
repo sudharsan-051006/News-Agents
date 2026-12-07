@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 
 const PREFIX = "elinity:resume:";
 // Pages a returning reader can be sent back to
-const PAGES = ["/dashboard", "/broadcast", "/preferences", "/how-trending-works"];
+const PAGES = ["/dashboard", "/how-trending-works"];
 let enabled = true;
 
 // The browser's own restore runs before data has loaded, so we handle it ourselves

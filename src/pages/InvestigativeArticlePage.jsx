@@ -249,7 +249,7 @@ export default function InvestigativeArticlePage() {
             <Link to="/dashboard" className="ia-pill">
               <ArrowLeft size={15} /> Dashboard
             </Link>
-            <Link to="/broadcast" className="ia-pill accent">
+            <Link to="/dashboard?view=broadcast" className="ia-pill accent">
               <Tv size={15} /> <span>Watch<span className="ia-label-long"> Broadcasts</span></span>
             </Link>
           </div>
@@ -361,7 +361,7 @@ export default function InvestigativeArticlePage() {
                   <Link to="/dashboard" className="ia-pill">
                     <ArrowLeft size={15} /> Back to the feed
                   </Link>
-                  <Link to="/broadcast" className="ia-pill accent">
+                  <Link to="/dashboard?view=broadcast" className="ia-pill accent">
                     <Tv size={15} /> Watch broadcasts
                   </Link>
                 </div>

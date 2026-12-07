@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { Navigate, useLocation } from "react-router-dom";
 import { claimResume, rememberPage } from "../utils/resumeState";
+import LoadingScreen from "./LoadingScreen";
 
 function ProtectedRoute({ children }) {
   const [loading, setLoading] = useState(true);
@@ -22,7 +23,7 @@ function ProtectedRoute({ children }) {
   }, [session, pathname]);
 
   if (loading) {
-    return <p style={{ textAlign: "center" }}>Loading...</p>;
+    return <LoadingScreen label="Loading..." />;
   }
 
   if (!session) {

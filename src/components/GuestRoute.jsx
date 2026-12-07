@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import { lastPage } from "../utils/resumeState";
+import LoadingScreen from "./LoadingScreen";
 
 // Sends a reader who is already signed in straight back to the page they left
 function GuestRoute({ children }) {
@@ -15,7 +16,7 @@ function GuestRoute({ children }) {
   }, []);
 
   if (status === "checking") {
-    return <p style={{ textAlign: "center" }}>Loading...</p>;
+    return <LoadingScreen label="Loading..." />;
   }
 
   if (status === "signed-in") {

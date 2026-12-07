@@ -1,13 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import Preferences from "./pages/Preferences";
 import ProtectedRoute from "./components/ProtectedRoute";
 import GuestRoute from "./components/GuestRoute";
 import UpdatePassword from "./pages/UpdatePassword";
 import Dashboard from "./pages/Dashboard";
 import TrendingAgentsPage from "./pages/TrendingAgentsPage";
-import BroadcastPage from "./pages/BroadcastPage";
 import InvestigativeArticlePage from "./pages/InvestigativeArticlePage";
 
 function App() {
@@ -38,24 +36,10 @@ function App() {
           }
         />
 
-        <Route
-          path="/broadcast"
-          element={
-            <ProtectedRoute>
-              <BroadcastPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/live" element={<Navigate to="/broadcast" replace />} />
+        <Route path="/broadcast" element={<Navigate to="/dashboard?view=broadcast" replace />} />
+        <Route path="/live" element={<Navigate to="/dashboard?view=broadcast" replace />} />
 
-        <Route
-          path="/preferences"
-          element={
-            <ProtectedRoute>
-              <Preferences />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/preferences" element={<Navigate to="/dashboard" replace />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
