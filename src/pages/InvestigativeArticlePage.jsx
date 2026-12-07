@@ -16,6 +16,7 @@ import {
 import { neonSql } from "../neonClient";
 import { getTrends } from "../api/trendsApi";
 import { useResumeScroll } from "../utils/resumeState";
+import NewsChatbot from "../components/NewsChatbot";
 import "../styles/InvestigativeArticle.css";
 
 function parseReferences(raw) {
@@ -373,6 +374,20 @@ export default function InvestigativeArticlePage() {
           </article>
         )}
       </main>
+      <NewsChatbot
+        pageContext={
+          article
+            ? {
+                title: article.topic_name,
+                url: `/article/${article.id}`,
+                summary:
+                  article.why_trending ||
+                  article.summary ||
+                  String(article.article_markdown || "").slice(0, 700),
+              }
+            : null
+        }
+      />
     </div>
   );
 }

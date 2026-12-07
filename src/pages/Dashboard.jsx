@@ -40,6 +40,7 @@ import { getTrends } from "../api/trendsApi";
 import CategoriesPanel from "./CategoriesPanel";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
+import NewsChatbot from "../components/NewsChatbot";
 import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
 import BroadcastCenter from "../components/BroadcastCenter";
 import { fetchBroadcastManifest } from "../lib/broadcastManifest";
@@ -2037,6 +2038,7 @@ export default function Dashboard() {
           </div>
         </section>
       </div>}
+      <NewsChatbot userId={currentUserId} />
     </div>
   );
 }
