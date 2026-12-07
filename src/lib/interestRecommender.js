@@ -229,6 +229,52 @@ export async function recordUserInterestEvent(userId, article, eventType = "read
 }
 
 /**
+ * Remove a specific topic keyword from both short-term and long-term interest profiles.
+ */
+export async function removeUserInterestTag(userId, profile, tagToRemove) {
+  if (!profile || !tagToRemove) return profile;
+  const target = String(tagToRemove).toLowerCase();
+
+  const prevLong = profile.long_term_weights || { categories: {}, tags: {}, sources: {} };
+  const nextTags = { ...(prevLong.tags || {}) };
+  delete nextTags[target];
+
+  const nextShort = Array.isArray(profile.short_term_events)
+    ? profile.short_term_events.map((ev) => ({
+        ...ev,
+        tags: Array.isArray(ev.tags)
+          ? ev.tags.filter((t) => String(t).toLowerCase() !== target)
+          : [],
+      }))
+    : [];
+
+  const updatedProfile = {
+    ...profile,
+    long_term_weights: {
+      ...prevLong,
+      tags: nextTags,
+    },
+    short_term_events: nextShort,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (userId) {
+    try {
+      const { error } = await supabase
+        .from("user_interest_profiles")
+        .upsert(updatedProfile, { onConflict: "user_id" });
+      if (error) {
+        console.warn("Interest tag remove notice:", error.message);
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  return updatedProfile;
+}
+
+/**
  * Reset the user's interest graph cleanly.
  */
 export async function clearUserInterestProfile(userId) {

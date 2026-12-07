@@ -923,6 +923,29 @@
   margin-top: 14px;
 }
 
+.interest-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.interest-count-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.interest-count-btn:hover {
+  border-color: rgba(225, 29, 46, 0.5);
+  background: rgba(225, 29, 46, 0.14);
+}
+
 .interest-pills {
   display: flex;
   flex-wrap: wrap;
@@ -930,7 +953,10 @@
 }
 
 .interest-pill {
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px 4px 10px;
   border-radius: 999px;
   background: rgba(225, 29, 46, 0.12);
   border: 1px solid rgba(225, 29, 46, 0.28);
@@ -938,6 +964,26 @@
   font-size: 11px;
   font-weight: 600;
   text-transform: capitalize;
+}
+
+.interest-pill-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.interest-pill-delete:hover {
+  background: rgba(225, 29, 46, 0.35);
+  color: #fff;
 }
 
 @media (max-width: 768px) {

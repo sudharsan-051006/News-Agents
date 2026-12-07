@@ -48,6 +48,7 @@ import {
   loadUserInterestProfile,
   rankStoriesForUser,
   recordUserInterestEvent,
+  removeUserInterestTag,
 } from "../lib/interestRecommender";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
@@ -531,6 +532,10 @@ export default function Dashboard() {
   const [loadingBroadcasts, setLoadingBroadcasts] = useState(true);
   const [selectedBroadcastId, setSelectedBroadcastId] = useState(null);
   const [interestProfile, setInterestProfile] = useState(null);
+  const [interestLimit, setInterestLimit] = useState(() => {
+    const saved = parseInt(localStorage.getItem("elinity_interest_limit") || "5", 10);
+    return [5, 10, 15, 20].includes(saved) ? saved : 5;
+  });
   const [currentUserId, setCurrentUserId] = useState(null);
   const [sharedStoryId, setSharedStoryId] = useState(null);
   const recordedReadIdsRef = useRef(new Set());
@@ -1769,26 +1774,59 @@ export default function Dashboard() {
                 {stories.slice(0, 4).map((story) => <button type="button" className="latest-story" key={story.id} onClick={() => setSelectedStory(story)}>{story.image ? <img src={story.image} alt="" loading="lazy" /> : <span className="latest-image-placeholder"><ImageIcon size={18} /></span>}<span className="latest-copy"><strong>{story.title}</strong><span>{story.category} · {story.time}</span></span></button>)}
               </section>
               <section className="sources-widget"><div className="sources-widget-icon"><Newspaper size={18} /></div><div><strong>Your sources</strong><p>{feeds.length ? `${feeds.length} RSS sources selected` : "Choose sources in Public Categories"}</p></div><button type="button" className="icon-button" onClick={() => setCategoryView("public")} aria-label="Choose news sources"><ChevronRight size={18} /></button></section>
-              {getTopUserInterests(interestProfile, 5).length > 0 && (
+              {getTopUserInterests(interestProfile, interestLimit).length > 0 && (
                 <section className="rightbar-section interest-graph-widget">
                   <div className="rightbar-heading">
                     <h2 style={{ fontSize: "16px" }}>Your Interests</h2>
-                    <button
-                      type="button"
-                      className="text-link"
-                      onClick={async () => {
-                        if (!currentUserId) return;
-                        await clearUserInterestProfile(currentUserId);
-                        recordedReadIdsRef.current.clear();
-                        setInterestProfile(null);
-                      }}
-                    >
-                      Reset
-                    </button>
+                    <div className="interest-actions">
+                      <button
+                        type="button"
+                        className="interest-count-btn"
+                        title="Change number of interest keywords shown"
+                        onClick={() => {
+                          const options = [5, 10, 15, 20, 40, 100];
+                          const next = options[(options.indexOf(interestLimit) + 1) % options.length];
+                          setInterestLimit(next);
+                          localStorage.setItem("elinity_interest_limit", String(next));
+                        }}
+                      >
+                        Top {interestLimit}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={async () => {
+                          if (!currentUserId) return;
+                          await clearUserInterestProfile(currentUserId);
+                          recordedReadIdsRef.current.clear();
+                          setInterestProfile(null);
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
                   </div>
                   <div className="interest-pills">
-                    {getTopUserInterests(interestProfile, 5).map((tag) => (
-                      <span key={tag} className="interest-pill">{tag}</span>
+                    {getTopUserInterests(interestProfile, interestLimit).map((tag) => (
+                      <span key={tag} className="interest-pill">
+                        <span>{tag}</span>
+                        <button
+                          type="button"
+                          className="interest-pill-delete"
+                          aria-label={`Remove ${tag} from interests`}
+                          title={`Remove "${tag}"`}
+                          onClick={async () => {
+                            const updated = await removeUserInterestTag(
+                              currentUserId,
+                              interestProfile,
+                              tag
+                            );
+                            setInterestProfile(updated);
+                          }}
+                        >
+                          <X size={11} strokeWidth={2.2} />
+                        </button>
+                      </span>
                     ))}
                   </div>
                 </section>
