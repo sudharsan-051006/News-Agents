@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, Globe, MessageSquare, Send, Sparkles, Trash2, X } from "lucide-react";
+import {
+  ExternalLink,
+  Globe,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { askElinityChatbot } from "../services/chatService";
 import "./NewsChatbot.css";
-
-const STARTER_PROMPTS = [
-  "Summarize today's top news",
-  "What is trending right now?",
-  "Any breaking geopolitics or tech updates?",
-];
 
 const createWelcomeMessage = () => [
   {
@@ -34,14 +38,25 @@ const loadUserChat = (userId) => {
   return createWelcomeMessage();
 };
 
+const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
+
 export default function NewsChatbot({ userId = null, pageContext = null }) {
   const [open, setOpen] = useState(false);
   const [includeWebSearch, setIncludeWebSearch] = useState(true);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState(() => loadUserChat(userId));
+  const [expanded, setExpanded] = useState(false);
+  const [panelHeight, setPanelHeight] = useState(() => {
+    const saved = parseInt(localStorage.getItem("elinity_chat_height") || "520", 10);
+    return Number.isFinite(saved) ? clamp(saved, 320, 760) : 520;
+  });
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
 
   const scrollRef = useRef(null);
+  const panelRef = useRef(null);
+  const dragStateRef = useRef(null);
+  const resizeStateRef = useRef(null);
 
   // Isolate chat history strictly per user (switch/reset when userId changes)
   useEffect(() => {
@@ -64,6 +79,89 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
     }
   }, [messages, open, loading]);
 
+  // Keep panel inside viewport on window resize
+  useEffect(() => {
+    const onResize = () => {
+      const maxH = Math.max(320, window.innerHeight - 96);
+      setPanelHeight((h) => clamp(h, 300, maxH));
+      setOffset((prev) => {
+        const panelW = panelRef.current?.offsetWidth || 400;
+        const panelH = panelRef.current?.offsetHeight || 520;
+        const minX = -(window.innerWidth - panelW - 24);
+        const minY = -(window.innerHeight - panelH - 88);
+        return {
+          x: clamp(prev.x, Math.min(0, minX), 12),
+          y: clamp(prev.y, Math.min(0, minY), 12),
+        };
+      });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Global pointer move/up handlers for dragging and resizing
+  useEffect(() => {
+    const onPointerMove = (e) => {
+      if (dragStateRef.current) {
+        const { startX, startY, origX, origY } = dragStateRef.current;
+        const panelW = panelRef.current?.offsetWidth || 400;
+        const panelH = panelRef.current?.offsetHeight || 520;
+        const minX = -(window.innerWidth - panelW - 20);
+        const minY = -(window.innerHeight - panelH - 86);
+        setOffset({
+          x: clamp(origX + (e.clientX - startX), Math.min(0, minX), 12),
+          y: clamp(origY + (e.clientY - startY), Math.min(0, minY), 12),
+        });
+      } else if (resizeStateRef.current) {
+        const { startY, origH } = resizeStateRef.current;
+        const maxH = Math.max(340, window.innerHeight - 96);
+        const nextH = clamp(origH + (startY - e.clientY), 300, maxH);
+        setPanelHeight(nextH);
+        setExpanded(false);
+      }
+    };
+
+    const onPointerUp = () => {
+      if (resizeStateRef.current) {
+        try {
+          localStorage.setItem("elinity_chat_height", String(panelHeight));
+        } catch {
+          // ignore
+        }
+      }
+      dragStateRef.current = null;
+      resizeStateRef.current = null;
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [panelHeight]);
+
+  const startDrag = (e) => {
+    if (e.target instanceof Element && e.target.closest("button, a, input")) return;
+    dragStateRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: offset.x,
+      origY: offset.y,
+    };
+  };
+
+  const startResize = (e) => {
+    e.stopPropagation();
+    const currentH = panelRef.current?.offsetHeight || panelHeight;
+    resizeStateRef.current = {
+      startY: e.clientY,
+      origH: currentH,
+    };
+  };
+
   const sendPrompt = async (text) => {
     const trimmed = String(text || "").trim();
     if (!trimmed || loading) return;
@@ -83,7 +181,6 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
         messages: apiMessages,
         includeWebSearch,
         pageContext,
-        userId,
       });
 
       setMessages((prev) => [
@@ -123,9 +220,36 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
     );
   }
 
+  const computedHeight = expanded
+    ? "calc(100dvh - 104px)"
+    : `${clamp(panelHeight, 300, typeof window !== "undefined" ? Math.max(320, window.innerHeight - 96) : 640)}px`;
+
   return (
-    <section className="elinity-chat-panel" aria-label="Elinity AI Chatbot">
-      <div className="elinity-chat-header">
+    <section
+      ref={panelRef}
+      className={`elinity-chat-panel${expanded ? " expanded" : ""}`}
+      aria-label="Elinity AI Chatbot"
+      style={{
+        height: computedHeight,
+        transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+      }}
+    >
+      {/* Top Drag-to-Resize Handle */}
+      <div
+        className="elinity-chat-resize-top"
+        onPointerDown={startResize}
+        title="Drag up or down to adjust height"
+        aria-label="Resize chatbot height"
+      >
+        <span className="elinity-chat-resize-bar" />
+      </div>
+
+      {/* Movable Header */}
+      <div
+        className="elinity-chat-header"
+        onPointerDown={startDrag}
+        title="Drag to move"
+      >
         <div className="elinity-chat-title">
           <Sparkles size={15} color="#e11d2e" />
           <span>Elinity AI</span>
@@ -139,6 +263,18 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
           >
             <Globe size={12} />
             <span>{includeWebSearch ? "Web On" : "Articles Only"}</span>
+          </button>
+          <button
+            type="button"
+            className="elinity-chat-icon-btn"
+            onClick={() => {
+              setExpanded((prev) => !prev);
+              setOffset({ x: 0, y: 0 });
+            }}
+            title={expanded ? "Restore height" : "Expand height"}
+            aria-label={expanded ? "Restore height" : "Expand height"}
+          >
+            {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
           <button
             type="button"
@@ -209,9 +345,9 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
           </div>
         ))}
 
-        {messages.length === 1 && (
+        {messages.length <= 1 && (
           <div className="elinity-chat-starters">
-            {STARTER_PROMPTS.map((prompt) => (
+            {["Summarize today's top news", "What is trending right now?", "Any breaking tech updates?"].map((prompt) => (
               <button
                 key={prompt}
                 type="button"

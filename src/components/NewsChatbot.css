@@ -37,7 +37,8 @@
   bottom: 22px;
   z-index: 70;
   width: min(410px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 100px));
+  min-height: 300px;
+  max-height: calc(100dvh - 36px);
   display: flex;
   flex-direction: column;
   border-radius: 16px;
@@ -47,6 +48,31 @@
   backdrop-filter: blur(16px);
   overflow: hidden;
   color: #f3f4f6;
+  will-change: transform;
+}
+
+.elinity-chat-resize-top {
+  height: 12px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  background: rgba(255, 255, 255, 0.02);
+  flex-shrink: 0;
+}
+
+.elinity-chat-resize-bar {
+  width: 38px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background 0.15s ease;
+}
+
+.elinity-chat-resize-top:hover .elinity-chat-resize-bar {
+  background: #e11d2e;
 }
 
 .elinity-chat-header {
@@ -54,9 +80,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 8px 14px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.02);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.elinity-chat-header:active {
+  cursor: grabbing;
 }
 
 .elinity-chat-title {
@@ -70,7 +104,7 @@
 .elinity-chat-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .elinity-web-toggle {
@@ -113,7 +147,9 @@
 
 .elinity-chat-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -124,7 +160,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .elinity-starter-chip {
@@ -150,6 +186,7 @@
   font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .elinity-msg.user {
@@ -204,10 +241,12 @@
   padding: 10px 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
 }
 
 .elinity-chat-input {
   flex: 1;
+  min-width: 0;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
@@ -232,6 +271,7 @@
   background: #e11d2e;
   color: #ffffff;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .elinity-chat-send:disabled {
@@ -241,13 +281,30 @@
 
 @media (max-width: 768px) {
   .elinity-chat-launcher {
-    right: 14px;
-    bottom: 78px;
+    right: 12px;
+    bottom: 76px;
+    padding: 9px 14px;
+    font-size: 12.5px;
   }
 
   .elinity-chat-panel {
-    right: 12px;
-    bottom: 76px;
-    height: min(500px, calc(100vh - 150px));
+    right: 8px;
+    bottom: 74px;
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 90px);
+    border-radius: 14px;
+  }
+
+  .elinity-chat-panel.expanded {
+    height: calc(100dvh - 96px) !important;
+  }
+
+  .elinity-chat-resize-top {
+    height: 16px;
+  }
+
+  .elinity-chat-input {
+    font-size: 16px;
+    padding: 8px 11px;
   }
 }
