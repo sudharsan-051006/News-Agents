@@ -299,6 +299,10 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     };
   }, [initialVideoId]);
 
+  const currentVideoName = activeVideo
+    ? activeVideo.video_name || activeVideo.filename || `${activeVideo.id}.mp4`
+    : "";
+
   const isCurrentVideoSaved = activeVideo
     ? savedBroadcasts.some(
         (b) =>
@@ -307,10 +311,6 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
           (currentVideoName && b.video_name === currentVideoName)
       )
     : false;
-
-  const currentVideoName = activeVideo
-    ? activeVideo.video_name || activeVideo.filename || `${activeVideo.id}.mp4`
-    : "";
 
   // Load interactions for active video
   useEffect(() => {
