@@ -549,6 +549,7 @@ export default function Dashboard() {
     return [5, 10, 15, 20].includes(saved) ? saved : 5;
   });
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [sharedStoryId, setSharedStoryId] = useState(null);
   const recordedReadIdsRef = useRef(new Set());
   const [loadingStories, setLoadingStories] = useState(true);
@@ -681,6 +682,12 @@ export default function Dashboard() {
       setSavedLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const onSavedUpdated = () => { loadSavedStories(); };
+    window.addEventListener("elinity:saved-updated", onSavedUpdated);
+    return () => window.removeEventListener("elinity:saved-updated", onSavedUpdated);
+  }, [loadSavedStories]);
 
   const savedIds = useMemo(
     () => savedStories.map((story) => String(story.id)),
@@ -1234,20 +1241,47 @@ export default function Dashboard() {
   };
   const displayName = userEmail === "Reader" ? "Your account" : userEmail?.split("@")[0] || "Your account";
   const initial = (userEmail?.[0] || "R").toUpperCase();
-  const navItems = [
-    { key: "feed", label: "Dashboard", icon: LayoutDashboard },
-    { key: "broadcast", label: "Broadcast", icon: Tv, isLive: true },
-    { key: "articles", label: "Articles", icon: FileText },
-    { key: "public", label: "Public", icon: Globe2 },
-    { key: "manage", label: "Manage", icon: FolderCog },
-  ];
+  // Force unauthenticated visitors onto the Elinity Articles tab only
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const uid = data?.session?.user?.id || null;
+      setCurrentUserId(uid);
+      if (!uid) setCategoryView("articles");
+      setAuthChecked(true);
+    });
+  }, [setCategoryView]);
+
+  useEffect(() => {
+    if (authChecked && !currentUserId && categoryView !== "articles") {
+      setCategoryView("articles");
+    }
+  }, [authChecked, currentUserId, categoryView, setCategoryView]);
+
+  const navItems = currentUserId
+    ? [
+        { key: "feed", label: "Dashboard", icon: LayoutDashboard },
+        { key: "broadcast", label: "Broadcast", icon: Tv, isLive: true },
+        { key: "articles", label: "Articles", icon: FileText },
+        { key: "public", label: "Public", icon: Globe2 },
+        { key: "manage", label: "Manage", icon: FolderCog },
+      ]
+    : [{ key: "articles", label: "Articles", icon: FileText }];
+
+  if (!authChecked) {
+    return <LoadingScreen label="Loading..." />;
+  }
 
   return (
     <div className="news-dashboard">
       {/* ---------- Top navigation ---------- */}
       <header className="app-header">
         <div className="app-header-inner">
-          <button type="button" className="nav-brand" onClick={() => setCategoryView("feed")} aria-label="Elinity home">
+          <button
+            type="button"
+            className="nav-brand"
+            onClick={() => setCategoryView(currentUserId ? "feed" : "articles")}
+            aria-label="Elinity home"
+          >
             <span className="brand-name">
               <span className="special-e" aria-label="E">
                 <span></span>
@@ -1273,63 +1307,71 @@ export default function Dashboard() {
             ))}
           </nav>
           <div className="nav-spacer" />
-          <button type="button" className="nav-add-button" onClick={openAddMedia}>
-            <Plus size={15} /> <span>Add source</span>
-          </button>
-          <button
-            type="button"
-            className={`nav-icon-button${categoryView === "saved" ? " active" : ""}`}
-            onClick={() => setCategoryView("saved")}
-            aria-label={`Saved newsletters (${savedStories.length})`}
-            title="Saved Newsletters"
-          >
-            <Bookmark size={18} />
-            {savedStories.length > 0 && <span className="nav-badge">{savedStories.length}</span>}
-          </button>
-          <div className="account-menu" ref={accountRef}>
-            <button
-              type="button"
-              className="account-trigger"
-              onClick={() => setAccountOpen((open) => !open)}
-              aria-haspopup="menu"
-              aria-expanded={accountOpen}
-              aria-label="Account menu"
-            >
-              <span className="avatar" aria-hidden="true">{initial}</span>
-              <ChevronDown size={14} className={accountOpen ? "flip" : ""} />
-            </button>
-            {accountOpen && (
-              <div className="account-popover" role="menu">
-                <div className="account-head">
+          {currentUserId ? (
+            <>
+              <button type="button" className="nav-add-button" onClick={openAddMedia}>
+                <Plus size={15} /> <span>Add source</span>
+              </button>
+              <button
+                type="button"
+                className={`nav-icon-button${categoryView === "saved" ? " active" : ""}`}
+                onClick={() => setCategoryView("saved")}
+                aria-label={`Saved newsletters (${savedStories.length})`}
+                title="Saved Newsletters"
+              >
+                <Bookmark size={18} />
+                {savedStories.length > 0 && <span className="nav-badge">{savedStories.length}</span>}
+              </button>
+              <div className="account-menu" ref={accountRef}>
+                <button
+                  type="button"
+                  className="account-trigger"
+                  onClick={() => setAccountOpen((open) => !open)}
+                  aria-haspopup="menu"
+                  aria-expanded={accountOpen}
+                  aria-label="Account menu"
+                >
                   <span className="avatar" aria-hidden="true">{initial}</span>
-                  <div>
-                    <strong>{displayName}</strong>
-                    <span>{userEmail && userEmail !== "Reader" ? userEmail : "Personal news feed"}</span>
+                  <ChevronDown size={14} className={accountOpen ? "flip" : ""} />
+                </button>
+                {accountOpen && (
+                  <div className="account-popover" role="menu">
+                    <div className="account-head">
+                      <span className="avatar" aria-hidden="true">{initial}</span>
+                      <div>
+                        <strong>{displayName}</strong>
+                        <span>{userEmail && userEmail !== "Reader" ? userEmail : "Personal news feed"}</span>
+                      </div>
+                    </div>
+                    <div className="account-divider" />
+                    <button type="button" role="menuitem" className="account-item account-item-mobile" onClick={openAddMedia}>
+                      <Newspaper size={16} /> Add RSS Source
+                    </button>
+                    <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("journals"); setAccountOpen(false); }}>
+                      <BookOpen size={16} /> Journals
+                    </button>
+                    <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("saved"); setAccountOpen(false); }}>
+                      <Bookmark size={16} /> Saved Newsletters{savedStories.length ? ` (${savedStories.length})` : ""}
+                    </button>
+                    <Link to="/how-trending-works" className="account-item" role="menuitem" onClick={() => setAccountOpen(false)}>
+                      <Sparkles size={16} /> How Trending Works
+                    </Link>
+                    <button type="button" role="menuitem" className="account-item" onClick={openChangePassword}>
+                      <LockKeyhole size={16} /> Change Password
+                    </button>
+                    <div className="account-divider" />
+                    <button type="button" role="menuitem" className="account-item danger" onClick={handleLogout}>
+                      <LogOut size={16} /> Log out
+                    </button>
                   </div>
-                </div>
-                <div className="account-divider" />
-                <button type="button" role="menuitem" className="account-item account-item-mobile" onClick={openAddMedia}>
-                  <Newspaper size={16} /> Add RSS Source
-                </button>
-                <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("journals"); setAccountOpen(false); }}>
-                  <BookOpen size={16} /> Journals
-                </button>
-                <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("saved"); setAccountOpen(false); }}>
-                  <Bookmark size={16} /> Saved Newsletters{savedStories.length ? ` (${savedStories.length})` : ""}
-                </button>
-                <Link to="/how-trending-works" className="account-item" role="menuitem" onClick={() => setAccountOpen(false)}>
-                  <Sparkles size={16} /> How Trending Works
-                </Link>
-                <button type="button" role="menuitem" className="account-item" onClick={openChangePassword}>
-                  <LockKeyhole size={16} /> Change Password
-                </button>
-                <div className="account-divider" />
-                <button type="button" role="menuitem" className="account-item danger" onClick={handleLogout}>
-                  <LogOut size={16} /> Log out
-                </button>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          ) : (
+            <Link to="/login" className="nav-add-button" style={{ textDecoration: "none" }}>
+              <span>Sign in</span>
+            </Link>
+          )}
         </div>
         {/* Sub-bar: feed views + quick topic filters (not shown on Broadcast) */}
         {categoryView !== "broadcast" && (

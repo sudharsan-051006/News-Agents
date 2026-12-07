@@ -7,12 +7,13 @@ import UpdatePassword from "./pages/UpdatePassword";
 import Dashboard from "./pages/Dashboard";
 import TrendingAgentsPage from "./pages/TrendingAgentsPage";
 import InvestigativeArticlePage from "./pages/InvestigativeArticlePage";
+import LegalPage from "./pages/LegalPage";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" />} />
+        <Route path="/" element={<Dashboard />} />
         <Route
           path="/login"
           element={
@@ -26,15 +27,10 @@ function App() {
         <Route path="/how-trending-works" element={<TrendingAgentsPage />} />
         <Route path="/trending-agents" element={<Navigate to="/how-trending-works" replace />} />
         <Route path="/article/:id" element={<InvestigativeArticlePage />} />
+        <Route path="/legal" element={<LegalPage />} />
+        <Route path="/terms" element={<Navigate to="/legal" replace />} />
 
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/dashboard" element={<Dashboard />} />
 
         <Route path="/broadcast" element={<Navigate to="/dashboard?view=broadcast" replace />} />
         <Route path="/live" element={<Navigate to="/dashboard?view=broadcast" replace />} />

@@ -1,81 +1,73 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import {
-  Sparkles,
-  Cpu,
-  Globe2,
-  TrendingUp,
-  Activity,
-  ChevronUp,
-  ShieldCheck,
-  Terminal,
-  Newspaper,
-  BookOpen,
-  Bookmark,
-  Layers,
   ArrowUpRight,
+  BookOpen,
+  ChevronUp,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+  Tv,
 } from "lucide-react";
 import "../styles/Footer.css";
 
-export default function Footer({ onCategorySelect }) {
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+const PLATFORM_LINKS = [
+  { to: "/dashboard", label: "Dashboard feed", icon: Layers },
+  { to: "/broadcast", label: "Broadcast", icon: Tv },
+  { to: "/how-trending-works", label: "How trending works", icon: Sparkles },
+  { to: "/legal", label: "Legal & Privacy", icon: ShieldCheck },
+];
+
+function FooterLinks({ title, links }) {
+  return (
+    <nav className="ef-col" aria-label={title}>
+      <h4 className="ef-col-title">{title}</h4>
+      <ul className="ef-links">
+        {links.map(({ to, label, icon: Icon }) => (
+          <li key={label}>
+            <Link to={to} className="ef-link">
+              <Icon size={15} strokeWidth={1.8} />
+              <span>{label}</span>
+              <ArrowUpRight size={13} className="ef-link-arrow" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export default function Footer() {
+  const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
   return (
-    <footer className="elinity-footer" aria-label="Site footer">
-      <div className="elinity-footer-inner">
-        {/* Top summary brand block */}
-        <div className="footer-top-grid">
-          <div className="footer-brand-col">
-            <Link to="/dashboard" className="footer-brand-logo" aria-label="Elinity Home">
-              <span className="brand-name">
-                <span className="special-e" aria-label="E">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </span>
-                linity
+    <footer className="ef" aria-label="Site footer">
+      <div className="ef-inner">
+        <div className="ef-grid">
+          <div className="ef-brand">
+            <Link to="/dashboard" className="ef-logo" aria-label="Elinity home">
+              <span className="ef-logo-e" aria-hidden="true">
+                <span />
+                <span />
+                <span />
               </span>
+              linity
             </Link>
-            <p className="footer-brand-desc">
-              Autonomous multi-agent news radar tracking global trend velocity,
-              corroborating primary sources, and synthesizing verified insights across 19+ newsrooms.
+            <p className="ef-desc">
+              An autonomous multi-agent news radar. It tracks how fast stories are moving,
+              corroborates them against primary sources and turns the result into verified,
+              readable briefings across many newsrooms.
             </p>
           </div>
 
-          {/* Navigation links */}
-          <div className="footer-links-col">
-            <h4 className="footer-col-title">Platform</h4>
-            <ul className="footer-links-list">
-              <li>
-                <Link to="/dashboard">
-                  <Layers size={14} /> Dashboard Feed
-                </Link>
-              </li>
-              <li>
-                <Link to="/how-trending-works">
-                  <Sparkles size={14} /> How Trending Works
-                </Link>
-              </li>
-              <li>
-                <Link to="/dashboard">
-                  <BookOpen size={14} /> RSS Journals
-                </Link>
-              </li>
-            </ul>
-          </div>
+          <FooterLinks title="Platform" links={PLATFORM_LINKS} />
         </div>
 
-        {/* Divider */}
-        <div className="footer-divider" />
-
-        {/* Bottom bar */}
-        <div className="footer-bottom-bar">
-          <div className="footer-copyright">
-            <span>© {new Date().getFullYear()} Elinity Intelligence Platform.</span>
-            <span className="footer-tagline">Engineered for curious minds.</span>
-          </div>
+        <div className="ef-bottom">
+          <p className="ef-copy">
+            © {new Date().getFullYear()} Elinity Intelligence Platform.
+            <span className="ef-tagline"> Engineered for curious minds.</span>
+          </p>
         </div>
       </div>
     </footer>

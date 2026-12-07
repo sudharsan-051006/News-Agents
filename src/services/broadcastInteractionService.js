@@ -374,15 +374,26 @@ export async function recordBroadcastView(videoId, videoName, user) {
   return { success: true, views_count: localViews };
 }
 
+const resolveAuthUser = async (user) => {
+  if (user?.id) return user;
+  try {
+    const { data } = await supabase.auth.getUser();
+    return data?.user || null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Save broadcast video to Supabase table `saved_stories` with video_name in storage
  */
 export async function saveBroadcastToSupabase(video, user) {
-  const videoName = video.video_name || `${video.id}.mp4`;
+  const activeUser = await resolveAuthUser(user);
+  const videoName = video.video_name || video.filename || `${video.id}.mp4`;
   const storyId = `broadcast_${video.id}`;
   const storyData = {
     id: storyId,
-    video_id: video.id,
+    video_id: String(video.id),
     video_name: videoName,
     title: video.title,
     subtitle: video.subtitle || "",
@@ -396,24 +407,23 @@ export async function saveBroadcastToSupabase(video, user) {
     saved_at: new Date().toISOString(),
   };
 
-  if (user?.id && isTimestampId(resolvedId)) {
-    try {
-      const { error } = await supabase.from("saved_stories").upsert(
-        {
-          user_id: user.id,
-          story_id: storyId,
-          story_data: storyData,
-        },
-        { onConflict: "user_id,story_id" }
-      );
-      if (error) console.warn("Supabase saved_stories upsert warning:", error);
-    } catch (e) {
-      console.warn("Could not save to Supabase saved_stories:", e);
+  if (activeUser?.id) {
+    const { error } = await supabase.from("saved_stories").upsert(
+      {
+        user_id: activeUser.id,
+        story_id: storyId,
+        story_data: storyData,
+      },
+      { onConflict: "user_id,story_id" }
+    );
+    if (error) {
+      console.warn("Supabase saved_stories upsert error:", error);
+      throw error;
     }
   }
 
   const localSaved = JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]");
-  if (!localSaved.some((s) => s.video_id === video.id || s.id === storyId)) {
+  if (!localSaved.some((s) => s.video_id === String(video.id) || s.id === storyId)) {
     localStorage.setItem(LS_SAVED_KEY, JSON.stringify([storyData, ...localSaved]));
   }
 
@@ -423,24 +433,29 @@ export async function saveBroadcastToSupabase(video, user) {
 /**
  * Remove saved broadcast video from Supabase table `saved_stories`
  */
-export async function removeBroadcastFromSupabase(videoId, user) {
+export async function removeBroadcastFromSupabase(videoId, user, videoName = "") {
+  const activeUser = await resolveAuthUser(user);
   const storyId = `broadcast_${videoId}`;
 
-  if (user?.id && isTimestampId(resolvedId)) {
-    try {
-      const { error } = await supabase
-        .from("saved_stories")
-        .delete()
-        .eq("user_id", user.id)
-        .eq("story_id", storyId);
-      if (error) console.warn("Supabase saved_stories delete warning:", error);
-    } catch (e) {
-      console.warn("Could not delete from Supabase saved_stories:", e);
+  if (activeUser?.id) {
+    const { error } = await supabase
+      .from("saved_stories")
+      .delete()
+      .eq("user_id", activeUser.id)
+      .eq("story_id", storyId);
+    if (error) {
+      console.warn("Supabase saved_stories delete error:", error);
+      throw error;
     }
   }
 
   const localSaved = JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]");
-  const filtered = localSaved.filter((s) => s.video_id !== videoId && s.id !== storyId);
+  const filtered = localSaved.filter(
+    (s) =>
+      s.video_id !== String(videoId) &&
+      s.id !== storyId &&
+      (!videoName || s.video_name !== videoName)
+  );
   localStorage.setItem(LS_SAVED_KEY, JSON.stringify(filtered));
 
   return true;
@@ -450,18 +465,18 @@ export async function removeBroadcastFromSupabase(videoId, user) {
  * Retrieve saved broadcast videos from Supabase table `saved_stories`
  */
 export async function getSavedBroadcasts(user) {
-  let savedBroadcasts = [];
+  const activeUser = await resolveAuthUser(user);
 
-  if (user?.id && isTimestampId(resolvedId)) {
+  if (activeUser?.id) {
     try {
       const { data, error } = await supabase
         .from("saved_stories")
         .select("story_id, story_data, created_at")
-        .eq("user_id", user.id)
+        .eq("user_id", activeUser.id)
         .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        savedBroadcasts = data
+        return data
           .map((row) => row.story_data)
           .filter((sd) => sd && (sd.type === "broadcast" || sd.video_name));
       }
@@ -470,13 +485,9 @@ export async function getSavedBroadcasts(user) {
     }
   }
 
-  if (savedBroadcasts.length === 0) {
-    try {
-      savedBroadcasts = JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]");
-    } catch (e) {
-      savedBroadcasts = [];
-    }
+  try {
+    return JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]");
+  } catch {
+    return [];
   }
-
-  return savedBroadcasts;
 }

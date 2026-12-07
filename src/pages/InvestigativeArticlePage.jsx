@@ -365,6 +365,9 @@ export default function InvestigativeArticlePage() {
                     <Tv size={15} /> Watch broadcasts
                   </Link>
                 </div>
+                <p style={{ marginTop: "14px", fontSize: "11px", opacity: 0.55 }}>
+                  Written by AI — can make mistakes.
+                </p>
               </div>
             </div>
           </article>

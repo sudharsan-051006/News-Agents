@@ -14,15 +14,62 @@
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://elinity.in/" />
 
+    <!-- Open Graph / Social SEO -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Elinity" />
+    <meta property="og:title" content="Elinity — Personalized News &amp; Insights" />
+    <meta
+      property="og:description"
+      content="Discover personalized news, technology updates, sports, entertainment and global insights with Elinity."
+    />
+    <meta property="og:url" content="https://elinity.in/" />
+    <meta property="og:image" content="https://elinity.in/logo.png" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Elinity — Personalized News &amp; Insights" />
+    <meta
+      name="twitter:description"
+      content="Discover personalized news, technology updates, sports, entertainment and global insights with Elinity."
+    />
+    <meta name="twitter:image" content="https://elinity.in/logo.png" />
+
     <!-- Browser tab logo -->
     <link rel="icon" type="image/png" href="/logo.png" />
 
     <!-- Apple device icon -->
     <link rel="apple-touch-icon" href="/logo.png" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "NewsMediaOrganization",
+            "name": "Elinity",
+            "url": "https://elinity.in/",
+            "logo": "https://elinity.in/logo.png",
+            "description": "Autonomous AI newsroom delivering verified investigative reports, personalized news feeds, and 60-second broadcast spotlights."
+          },
+          {
+            "@type": "WebSite",
+            "name": "Elinity",
+            "url": "https://elinity.in/"
+          }
+        ]
+      }
+    </script>
   </head>
 
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>Elinity — Personalized News &amp; Insights</h1>
+        <p>Discover personalized news, multi-source investigative reports, technology updates, sports, geopolitics, and daily AI news broadcasts on Elinity.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

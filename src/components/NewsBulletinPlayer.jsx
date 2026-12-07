@@ -301,7 +301,10 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
 
   const isCurrentVideoSaved = activeVideo
     ? savedBroadcasts.some(
-        (b) => b.video_id === activeVideo.id || b.id === `broadcast_${activeVideo.id}`
+        (b) =>
+          b.video_id === String(activeVideo.id) ||
+          b.id === `broadcast_${activeVideo.id}` ||
+          (currentVideoName && b.video_name === currentVideoName)
       )
     : false;
 
@@ -468,14 +471,34 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
   // Save to Supabase Table `saved_stories`
   const handleSaveToggle = async () => {
     if (!activeVideo) return;
-    if (isCurrentVideoSaved) {
-      await removeBroadcastFromSupabase(activeVideo.id, currentUser);
+    try {
+      if (isCurrentVideoSaved) {
+        setSavedBroadcasts((prev) =>
+          prev.filter(
+            (b) =>
+              b.video_id !== String(activeVideo.id) &&
+              b.id !== `broadcast_${activeVideo.id}` &&
+              (!currentVideoName || b.video_name !== currentVideoName)
+          )
+        );
+        await removeBroadcastFromSupabase(activeVideo.id, currentUser, currentVideoName);
+        await refreshSavedList();
+        window.dispatchEvent(new Event("elinity:saved-updated"));
+        showToast("Removed from Saved Broadcasts");
+      } else {
+        const saved = await saveBroadcastToSupabase(activeVideo, currentUser);
+        setSavedBroadcasts((prev) => [
+          saved,
+          ...prev.filter((b) => b.id !== saved.id),
+        ]);
+        await refreshSavedList();
+        window.dispatchEvent(new Event("elinity:saved-updated"));
+        showToast("Saved to your library!");
+      }
+    } catch (err) {
+      console.warn("Failed to toggle saved broadcast:", err);
       await refreshSavedList();
-      showToast(`Removed from Saved Broadcasts`);
-    } else {
-      const saved = await saveBroadcastToSupabase(activeVideo, currentUser);
-      await refreshSavedList();
-      showToast(`Saved to Supabase! (Storage: ${saved.video_name})`);
+      showToast("Could not update saved video. Please sign in and try again.");
     }
   };
 
