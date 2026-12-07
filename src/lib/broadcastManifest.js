@@ -72,5 +72,35 @@ export async function fetchBroadcastManifest() {
     }
   }
 
+  // Drop duplicate *_latest.mp4 aliases when timestamped videos exist, and sort newest-first
+  const hasTimestampedTop25 = editions.some(
+    (ed) =>
+      ed.video_name !== "top25_headlines_latest.mp4" &&
+      ed.categoryKey === "top25"
+  );
+  const hasTimestampedTrending = editions.some(
+    (ed) =>
+      ed.video_name !== "trending_headlines_latest.mp4" &&
+      ed.categoryKey === "trending"
+  );
+  const hasTimestampedShorts = editions.some(
+    (ed) =>
+      ed.video_name !== "spotlight_latest.mp4" &&
+      ed.categoryKey === "shorts"
+  );
+
+  editions = editions.filter((ed) => {
+    if (ed.video_name === "top25_headlines_latest.mp4" && hasTimestampedTop25) return false;
+    if (ed.video_name === "trending_headlines_latest.mp4" && hasTimestampedTrending) return false;
+    if (ed.video_name === "spotlight_latest.mp4" && hasTimestampedShorts) return false;
+    return true;
+  });
+
+  editions.sort((a, b) => {
+    const ta = Date.parse(a.id) || 0;
+    const tb = Date.parse(b.id) || 0;
+    return tb - ta;
+  });
+
   return editions;
 }
