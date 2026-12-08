@@ -1369,7 +1369,7 @@ export default function Dashboard() {
               </div>
             </>
           ) : (
-            <Link to="/login" className="nav-add-button" style={{ textDecoration: "none" }}>
+            <Link to="/login" className="nav-signin-button">
               <span>Sign in</span>
             </Link>
           )}

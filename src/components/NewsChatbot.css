@@ -288,10 +288,12 @@
   }
 
   .elinity-chat-panel {
-    right: 8px;
+    left: 10px;
+    right: 10px;
     bottom: 74px;
-    width: calc(100vw - 16px);
-    max-height: calc(100dvh - 90px);
+    width: auto;
+    min-height: 260px;
+    max-height: calc(100dvh - 100px);
     border-radius: 14px;
   }
 

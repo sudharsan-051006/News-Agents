@@ -47,9 +47,12 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState(() => loadUserChat(userId));
   const [expanded, setExpanded] = useState(false);
+  const [hasCustomHeight, setHasCustomHeight] = useState(
+    () => Boolean(localStorage.getItem("elinity_chat_height"))
+  );
   const [panelHeight, setPanelHeight] = useState(() => {
-    const saved = parseInt(localStorage.getItem("elinity_chat_height") || "520", 10);
-    return Number.isFinite(saved) ? clamp(saved, 320, 760) : 520;
+    const saved = parseInt(localStorage.getItem("elinity_chat_height") || "500", 10);
+    return Number.isFinite(saved) ? clamp(saved, 300, 720) : 500;
   });
   const [offset, setOffset] = useState({ x: 0, y: 0 });
 
@@ -117,6 +120,7 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
         const maxH = Math.max(340, window.innerHeight - 96);
         const nextH = clamp(origH + (startY - e.clientY), 300, maxH);
         setPanelHeight(nextH);
+        setHasCustomHeight(true);
         setExpanded(false);
       }
     };
@@ -220,9 +224,17 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
     );
   }
 
+  const isMobileViewport =
+    typeof window !== "undefined" && window.innerWidth <= 768;
   const computedHeight = expanded
     ? "calc(100dvh - 104px)"
-    : `${clamp(panelHeight, 300, typeof window !== "undefined" ? Math.max(320, window.innerHeight - 96) : 640)}px`;
+    : isMobileViewport && !hasCustomHeight
+    ? "min(420px, 58dvh)"
+    : `${clamp(
+        panelHeight,
+        300,
+        typeof window !== "undefined" ? Math.max(300, window.innerHeight - 100) : 640
+      )}px`;
 
   return (
     <section
