@@ -4,7 +4,7 @@ import {
   ExternalLink,
   Globe,
   Maximize2,
-  MessageSquare,
+  Bot,
   Minimize2,
   Send,
   Sparkles,
@@ -217,9 +217,9 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
         onClick={() => setOpen(true)}
         aria-label="Open Elinity AI Chatbot"
       >
-        <span className="elinity-chat-dot" />
-        <MessageSquare size={16} />
-        <span>Ask Elinity AI</span>
+        {/* <span className="elinity-chat-dot" /> */}
+        <Bot size={16} />
+        <span></span>
       </button>
     );
   }
