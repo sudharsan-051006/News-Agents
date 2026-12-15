@@ -50,7 +50,7 @@ import {
   loadUserInterestProfile,
   rankStoriesForUser,
   recordUserInterestEvent,
-  removeUserInterestTag,
+  removeUserInterestTag,NewsChatbot
 } from "../lib/interestRecommender";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
