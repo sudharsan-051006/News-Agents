@@ -63,27 +63,29 @@ export function normalizeManifestEditions(manifest) {
 }
 
 /**
- * Fetch the live broadcast manifest from Supabase Storage CDN,
- * falling back to the local public mirror only if the CDN request fails.
+ * Fetch the live broadcast manifest from `/broadcast/broadcast_manifest.json` first
+ * (avoiding Supabase Storage egress limits), falling back to CDN only if local fails.
  */
 export async function fetchBroadcastManifest() {
-  const manifestUrl = `${BROADCAST_CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
-  let editions = [];
+  const localUrl = `/broadcast/broadcast_manifest.json?t=${Date.now()}`;
+  const cdnUrl = `${BROADCAST_CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
+  let manifest = null;
+
   try {
-    const res = await fetch(manifestUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const manifest = await res.json();
-    editions = normalizeManifestEditions(manifest);
+    const localRes = await fetch(localUrl);
+    if (!localRes.ok) throw new Error(`Local manifest HTTP ${localRes.status}`);
+    manifest = await localRes.json();
   } catch (err) {
-    console.warn("Live Supabase CDN manifest fetch failed, trying local mirror:", err);
-    const localRes = await fetch(`/broadcast/broadcast_manifest.json?t=${Date.now()}`);
-    if (!localRes.ok) throw new Error(`Local mirror HTTP ${localRes.status}`);
-    const manifest = await localRes.json();
-    editions = normalizeManifestEditions(manifest);
+    console.warn("Local manifest fetch failed, trying CDN:", err);
+    const res = await fetch(cdnUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    manifest = await res.json();
   }
 
-  // Ensure every video uses its Supabase Storage timestamp as `id` even before manifest re-sync
-  if (editions.some((ed) => !isTimestampId(ed.id))) {
+  let editions = normalizeManifestEditions(manifest);
+
+  // Skip Supabase Storage listing when manifest is already Google Drive-backed
+  if (manifest?.storage !== "google_drive" && editions.some((ed) => !isTimestampId(ed.id))) {
     try {
       const { data: storageItems } = await supabase.storage.from("news_videos").list();
       if (Array.isArray(storageItems) && storageItems.length > 0) {

@@ -99,6 +99,11 @@ const toBaseName = (value) => {
 const getThumbnailCandidates = (video) => {
   if (!video) return [];
 
+  // Prefer Google Drive thumbnail directly when video is Drive-hosted
+  if (video.thumbnailUrl && video.thumbnailUrl.includes("drive.google.com")) {
+    return [video.thumbnailUrl];
+  }
+
   // The real video file name comes first, the manifest id is the last guess
   const names = [video.videoUrl, video.filename, video.video_name, video.id]
     .map(toBaseName)
@@ -853,31 +858,43 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
               <div className="yt-watch-primary-col">
                 <section className="yt-theater-stage" ref={theaterStageRef} aria-label="Broadcast Player">
                   <div className="yt-player-aspect">
-                    <video
-                      ref={videoRef}
-                      key={activeVideo.videoUrl}
-                      className="yt-main-video"
-                      controls
-                      autoPlay
-                      playsInline
-                      preload="metadata"
-                      poster={activePoster || undefined}
-                      onTimeUpdate={handleTimeUpdate}
-                      onEnded={() => writeResume(playbackKey, 0)}
-                      onLoadedMetadata={(e) => {
-                        const dur = e.target.duration;
-                        if (dur && !isNaN(dur) && isFinite(dur)) {
-                          // Continue from last time, unless it was almost finished
-                          const resumeAt = readResume(playbackKey, 0);
-                          if (resumeAt > 1 && resumeAt < dur - 5) e.target.currentTime = resumeAt;
-                          const formatted = formatTime(dur);
-                          setActiveVideo((prev) => (prev ? { ...prev, duration: formatted, duration_seconds: dur } : prev));
-                        }
-                      }}
-                    >
-                      <source src={activeVideo.videoUrl} type="video/mp4" />
-                      Your browser does not support high-definition video playback.
-                    </video>
+                    {/drive\.google\.com\/file\/d\/.*\/preview/i.test(activeVideo.videoUrl || "") ? (
+                      <iframe
+                        key={activeVideo.videoUrl}
+                        src={activeVideo.videoUrl}
+                        title={activeVideo.title || "Broadcast Video"}
+                        className="yt-main-video"
+                        style={{ border: 0, width: "100%", height: "100%" }}
+                        allow="autoplay; encrypted-media; fullscreen"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <video
+                        ref={videoRef}
+                        key={activeVideo.videoUrl}
+                        className="yt-main-video"
+                        controls
+                        autoPlay
+                        playsInline
+                        preload="metadata"
+                        poster={activePoster || undefined}
+                        onTimeUpdate={handleTimeUpdate}
+                        onEnded={() => writeResume(playbackKey, 0)}
+                        onLoadedMetadata={(e) => {
+                          const dur = e.target.duration;
+                          if (dur && !isNaN(dur) && isFinite(dur)) {
+                            // Continue from last time, unless it was almost finished
+                            const resumeAt = readResume(playbackKey, 0);
+                            if (resumeAt > 1 && resumeAt < dur - 5) e.target.currentTime = resumeAt;
+                            const formatted = formatTime(dur);
+                            setActiveVideo((prev) => (prev ? { ...prev, duration: formatted, duration_seconds: dur } : prev));
+                          }
+                        }}
+                      >
+                        <source src={activeVideo.videoUrl} type="video/mp4" />
+                        Your browser does not support high-definition video playback.
+                      </video>
+                    )}
                   </div>
 
                   {/* Video Details Header */}
