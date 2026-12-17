@@ -63,43 +63,74 @@ export function normalizeManifestEditions(manifest) {
 }
 
 /**
- * Fetch the live broadcast manifest from `/broadcast/broadcast_manifest.json` first
- * (avoiding Supabase Storage egress limits), falling back to CDN only if local fails.
+ * Fetch and merge broadcast manifests from:
+ * 1) Live Google Drive API (`/api/drive-videos`) for newly generated videos
+ * 2) Local `/broadcast/broadcast_manifest.json`
+ * 3) Existing Supabase Storage `broadcast_manifest.json` for currently available videos
  */
 export async function fetchBroadcastManifest() {
-  const localUrl = `/broadcast/broadcast_manifest.json?t=${Date.now()}`;
-  const cdnUrl = `${BROADCAST_CDN_BASE}/broadcast_manifest.json?t=${Date.now()}`;
-  let manifest = null;
+  const ts = Date.now();
+  const driveUrl = `/api/drive-videos?t=${ts}`;
+  const localUrl = `/broadcast/broadcast_manifest.json?t=${ts}`;
+  const cdnUrl = `${BROADCAST_CDN_BASE}/broadcast_manifest.json?t=${ts}`;
 
-  try {
-    const localRes = await fetch(localUrl);
-    if (!localRes.ok) throw new Error(`Local manifest HTTP ${localRes.status}`);
-    manifest = await localRes.json();
-  } catch (err) {
-    console.warn("Local manifest fetch failed, trying CDN:", err);
-    const res = await fetch(cdnUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    manifest = await res.json();
+  const fetchJson = async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
+    return res.json();
+  };
+
+  const [driveRes, localRes, cdnRes] = await Promise.allSettled([
+    fetchJson(driveUrl),
+    fetchJson(localUrl),
+    fetchJson(cdnUrl),
+  ]);
+
+  const driveEditions =
+    driveRes.status === "fulfilled" ? normalizeManifestEditions(driveRes.value) : [];
+  const localEditions =
+    localRes.status === "fulfilled" ? normalizeManifestEditions(localRes.value) : [];
+  const cdnEditions =
+    cdnRes.status === "fulfilled" ? normalizeManifestEditions(cdnRes.value) : [];
+
+  if (driveEditions.length === 0 && localEditions.length === 0 && cdnEditions.length === 0) {
+    throw new Error("Could not load broadcast videos from Drive or Supabase Storage");
   }
 
-  let editions = normalizeManifestEditions(manifest);
+  // Merge: Drive videos take priority over local/CDN if the same filename exists,
+  // while keeping all existing Supabase Storage videos available.
+  const mergedByName = new Map();
+  for (const ed of [...cdnEditions, ...localEditions, ...driveEditions]) {
+    const key = ed.video_name || ed.filename || ed.id;
+    const existing = mergedByName.get(key);
+    if (!existing || ed.storage === "google_drive" || ed.driveFileId) {
+      mergedByName.set(key, ed);
+    }
+  }
 
-  // Skip Supabase Storage listing when manifest is already Google Drive-backed
-  if (manifest?.storage !== "google_drive" && editions.some((ed) => !isTimestampId(ed.id))) {
+  let editions = Array.from(mergedByName.values());
+
+  // Resolve Supabase Storage timestamps only for non-Drive editions lacking a timestamp ID
+  const needsSupabaseTs = editions.some(
+    (ed) => ed.storage !== "google_drive" && !ed.driveFileId && !isTimestampId(ed.id)
+  );
+  if (needsSupabaseTs) {
     try {
       const { data: storageItems } = await supabase.storage.from("news_videos").list();
       if (Array.isArray(storageItems) && storageItems.length > 0) {
         const tsByName = new Map();
         for (const item of storageItems) {
           if (item?.name) {
-            const ts = item.updated_at || item.created_at;
-            if (ts) tsByName.set(item.name, ts);
+            const itemTs = item.updated_at || item.created_at;
+            if (itemTs) tsByName.set(item.name, itemTs);
           }
         }
         editions = editions.map((ed) => {
-          if (isTimestampId(ed.id)) return ed;
-          const ts = tsByName.get(ed.video_name) || tsByName.get(ed.filename);
-          return ts ? { ...ed, id: String(ts) } : ed;
+          if (ed.storage === "google_drive" || ed.driveFileId || isTimestampId(ed.id)) {
+            return ed;
+          }
+          const resolvedTs = tsByName.get(ed.video_name) || tsByName.get(ed.filename);
+          return resolvedTs ? { ...ed, id: String(resolvedTs) } : ed;
         });
       }
     } catch (e) {
