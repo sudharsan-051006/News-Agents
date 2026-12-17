@@ -88,17 +88,20 @@ export async function fetchBroadcastManifest() {
 
   const driveEditions =
     driveRes.status === "fulfilled" ? normalizeManifestEditions(driveRes.value) : [];
-  const localEditions =
-    localRes.status === "fulfilled" ? normalizeManifestEditions(localRes.value) : [];
   const cdnEditions =
     cdnRes.status === "fulfilled" ? normalizeManifestEditions(cdnRes.value) : [];
+  // Only fall back to the static bundled manifest if the live Supabase CDN manifest failed
+  const localEditions =
+    cdnEditions.length === 0 && localRes.status === "fulfilled"
+      ? normalizeManifestEditions(localRes.value)
+      : [];
 
   if (driveEditions.length === 0 && localEditions.length === 0 && cdnEditions.length === 0) {
     throw new Error("Could not load broadcast videos from Drive or Supabase Storage");
   }
 
-  // Merge: Drive videos take priority over local/CDN if the same filename exists,
-  // while keeping all existing Supabase Storage videos available.
+  // Merge: Drive videos take priority over CDN/fallback if the same filename exists,
+  // while keeping all currently available Supabase Storage videos.
   const mergedByName = new Map();
   for (const ed of [...cdnEditions, ...localEditions, ...driveEditions]) {
     const key = ed.video_name || ed.filename || ed.id;
