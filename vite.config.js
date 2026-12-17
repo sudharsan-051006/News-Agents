@@ -7,6 +7,54 @@ function localApiChatPlugin(env) {
     configureServer(server) {
       if (env.RAGAI_API_URL) process.env.RAGAI_API_URL = env.RAGAI_API_URL;
       if (env.RAGAI_API_KEY) process.env.RAGAI_API_KEY = env.RAGAI_API_KEY;
+      if (env.GDRIVE_FOLDER_ID) process.env.GDRIVE_FOLDER_ID = env.GDRIVE_FOLDER_ID;
+      if (env.GDRIVE_TOKEN_JSON) process.env.GDRIVE_TOKEN_JSON = env.GDRIVE_TOKEN_JSON;
+      if (env.GOOGLE_API_KEY) process.env.GOOGLE_API_KEY = env.GOOGLE_API_KEY;
+
+      const wrapRes = (res) => ({
+        statusCode: 200,
+        setHeader(k, v) {
+          res.setHeader(k, v);
+        },
+        status(code) {
+          this.statusCode = code;
+          res.statusCode = code;
+          return this;
+        },
+        json(payload) {
+          if (!res.headersSent) {
+            res.setHeader("Content-Type", "application/json");
+          }
+          res.end(JSON.stringify(payload));
+        },
+        end(body) {
+          res.end(body);
+        },
+      });
+
+      server.middlewares.use("/api/drive-videos", async (req, res, next) => {
+        if (req.url && req.url !== "/" && !req.url.startsWith("/?")) {
+          return next();
+        }
+        try {
+          if (
+            process.env.GDRIVE_FOLDER_ID &&
+            (process.env.GDRIVE_TOKEN_JSON || process.env.GOOGLE_API_KEY)
+          ) {
+            const { default: handler } = await import("./api/drive-videos.js");
+            return await handler(req, wrapRes(res));
+          }
+          const prodRes = await fetch("https://www.elinity.in/api/drive-videos");
+          const data = await prodRes.json();
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify(data));
+        } catch (err) {
+          console.error("Local /api/drive-videos error:", err);
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ storage: "google_drive", editions: [] }));
+        }
+      });
 
       server.middlewares.use("/api/chat", async (req, res, next) => {
         if (req.url && req.url !== "/" && !req.url.startsWith("/?")) {
@@ -21,26 +69,7 @@ function localApiChatPlugin(env) {
           req.body = {};
         }
 
-        const wrappedRes = {
-          statusCode: 200,
-          setHeader(k, v) {
-            res.setHeader(k, v);
-          },
-          status(code) {
-            this.statusCode = code;
-            res.statusCode = code;
-            return this;
-          },
-          json(payload) {
-            if (!res.headersSent) {
-              res.setHeader("Content-Type", "application/json");
-            }
-            res.end(JSON.stringify(payload));
-          },
-          end(body) {
-            res.end(body);
-          },
-        };
+        const wrappedRes = wrapRes(res);
 
         try {
           const { default: handler } = await import("./api/chat.js");
