@@ -252,9 +252,27 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     refreshSavedList();
   }, [currentUser]);
 
-  // Reopen the video from last time, otherwise fall back to the first one
+  // Reopen the video from ?video= query param or last time, otherwise fall back to the first one
   const openLastVideo = (list) => {
     if (list.length === 0) return;
+    const urlVideoParam =
+      initialVideoId ||
+      (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("video") : null);
+    if (urlVideoParam) {
+      const matched = list.find(
+        (v) =>
+          v.video_name === urlVideoParam ||
+          v.filename === urlVideoParam ||
+          v.driveFileId === urlVideoParam ||
+          v.stem === urlVideoParam ||
+          String(v.id) === String(urlVideoParam)
+      );
+      if (matched) {
+        setActiveVideo(matched);
+        setActiveView("watch");
+        return;
+      }
+    }
     const savedId = readResume("player:video", null);
     const saved = list.find((v) => v.id === savedId);
     if (!saved) setActiveView("home");
@@ -456,20 +474,40 @@ export default function NewsBulletinPlayer({ initialVideoId = null }) {
     }
   };
 
-  // Share (copies direct Supabase Storage video URL, counts once per user/video)
+  // Share (copies full Elinity broadcast watch URL, counts once per user/video)
   const handleShare = async () => {
     if (!activeVideo) return;
-    const shareUrl = activeVideo.videoUrl || window.location.href;
+    const shareKey = activeVideo.video_name || activeVideo.driveFileId || activeVideo.id;
+    const origin =
+      typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : "https://www.elinity.in";
+    const shareUrl = `${origin}/dashboard?view=broadcast&video=${encodeURIComponent(shareKey)}`;
+
     recordBroadcastShare(activeVideo.id, currentVideoName, currentUser).then((res) => {
       if (res && typeof res.shares_count === "number") {
         setSharesCount(res.shares_count);
       }
     });
-    if (navigator.clipboard) {
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: activeVideo.title || "Elinity Broadcast",
+          url: shareUrl,
+        });
+        showToast("Broadcast link shared!");
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
       await navigator.clipboard.writeText(shareUrl).catch(() => {});
-      showToast("Supabase video link copied to clipboard!");
+      showToast("Broadcast link copied to clipboard!");
     } else {
-      showToast("Supabase video link ready to share!");
+      showToast("Broadcast link ready to share!");
     }
   };
 

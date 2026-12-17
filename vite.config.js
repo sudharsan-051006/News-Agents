@@ -56,6 +56,29 @@ function localApiChatPlugin(env) {
         }
       });
 
+      server.middlewares.use("/api/drive-stream", async (req, res) => {
+        try {
+          const targetUrl = `https://www.elinity.in/api/drive-stream${req.url || ""}`;
+          const headers = {};
+          if (req.headers.range) headers.Range = req.headers.range;
+          const upstream = await fetch(targetUrl, { method: req.method, headers });
+          res.statusCode = upstream.status;
+          for (const h of ["content-type", "content-length", "content-range", "accept-ranges"]) {
+            const val = upstream.headers.get(h);
+            if (val) res.setHeader(h, val);
+          }
+          if (req.method === "HEAD" || !upstream.body) {
+            return res.end();
+          }
+          const { Readable } = await import("node:stream");
+          Readable.fromWeb(upstream.body).pipe(res);
+        } catch (err) {
+          console.error("Local /api/drive-stream error:", err);
+          res.statusCode = 502;
+          res.end("Drive stream proxy error");
+        }
+      });
+
       server.middlewares.use("/api/chat", async (req, res, next) => {
         if (req.url && req.url !== "/" && !req.url.startsWith("/?")) {
           return next();

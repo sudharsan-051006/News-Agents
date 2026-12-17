@@ -167,7 +167,7 @@ export default async function handler(req, res) {
           categoryKey: meta.categoryKey,
           label: publishedAt ? `${title} (${publishedAt})` : title,
           badge: meta.badge,
-          videoUrl: `https://drive.google.com/file/d/${file.id}/preview`,
+          videoUrl: `/api/drive-stream?id=${encodeURIComponent(file.id)}`,
           thumbnailUrl: file.thumbnailLink || `https://drive.google.com/thumbnail?id=${file.id}&sz=w1280`,
           duration,
           duration_seconds: durSec ? Math.round(durSec * 100) / 100 : null,
