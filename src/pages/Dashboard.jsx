@@ -1231,7 +1231,7 @@ export default function Dashboard() {
       return;
     }
     clearResume();
-    window.location.assign("/login");
+    window.location.assign("/");
   }
 
   const topbarLabels = {
