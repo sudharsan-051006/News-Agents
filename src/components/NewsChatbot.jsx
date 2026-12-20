@@ -185,6 +185,7 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
         messages: apiMessages,
         includeWebSearch,
         pageContext,
+        userId,
       });
 
       setMessages((prev) => [

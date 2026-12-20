@@ -21,12 +21,14 @@ import {
   LockKeyhole,
   LogOut,
   MapPin,
+  Network,
   Newspaper,
   Play,
   Plus,
   Search,
   Share2,
   Sparkles,
+  ThumbsDown,
   TrendingUp,
   Trophy,
   Tv,
@@ -43,6 +45,7 @@ import LoadingScreen from "../components/LoadingScreen";
 import NewsChatbot from "../components/NewsChatbot";
 import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
 import BroadcastCenter from "../components/BroadcastCenter";
+import { ElinityNavbar, ElinityBottomDock } from "../components/ElinityNavbar";
 import { fetchBroadcastManifest } from "../lib/broadcastManifest";
 import {
   clearUserInterestProfile,
@@ -50,6 +53,7 @@ import {
   loadUserInterestProfile,
   rankStoriesForUser,
   recordUserInterestEvent,
+  recordUserNotInterested,
   removeUserInterestTag,
 } from "../lib/interestRecommender";
 import "../styles/Dashboard.css";
@@ -445,7 +449,7 @@ async function loadYourStories(userId) {
   return { feeds, stories };
 }
 
-function StoryCard({ story, onOpen, saved, onToggleSave, onShare, isShared }) {
+function StoryCard({ story, onOpen, saved, onToggleSave, onShare, isShared, onNotInterested }) {
   const fallbackImage = PILLAR_DEFAULT_IMAGES[story.category] || PILLAR_DEFAULT_IMAGES["General News"];
   const cardImage = story.image || fallbackImage;
 
@@ -471,6 +475,17 @@ function StoryCard({ story, onOpen, saved, onToggleSave, onShare, isShared }) {
           />
         </button>
         <div className="story-card-actions">
+          {onNotInterested && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => onNotInterested(story)}
+              aria-label="Not interested"
+              title="Not interested (show fewer like this)"
+            >
+              <ThumbsDown size={15} />
+            </button>
+          )}
           {onShare && (
             <button
               type="button"
@@ -749,6 +764,16 @@ export default function Dashboard() {
       }
     },
     [savedStories, loadSavedStories]
+  );
+
+  const handleNotInterested = useCallback(
+    async (story) => {
+      if (!currentUserId || !story) return;
+      const updated = await recordUserNotInterested(currentUserId, interestProfile, story);
+      setInterestProfile(updated);
+      setSelectedStory((curr) => (curr && curr.id === story.id ? null : curr));
+    },
+    [currentUserId, interestProfile]
   );
 
   useEffect(() => {
@@ -1275,106 +1300,17 @@ export default function Dashboard() {
   return (
     <div className="news-dashboard">
       {/* ---------- Top navigation ---------- */}
-      <header className="app-header">
-        <div className="app-header-inner">
-          <button
-            type="button"
-            className="nav-brand"
-            onClick={() => setCategoryView(currentUserId ? "feed" : "articles")}
-            aria-label="Elinity home"
-          >
-            <span className="brand-name">
-              <span className="special-e" aria-label="E">
-                <span></span>
-                <span></span>
-                <span></span>
-              </span>
-              linity
-            </span>
-          </button>
-          <nav className="nav-links" aria-label="Main navigation">
-            {navItems.map(({ key, label, icon: Icon, isLive }) => (
-              <button
-                key={key}
-                type="button"
-                className={`nav-link${categoryView === key ? " active" : ""}`}
-                aria-current={categoryView === key ? "page" : undefined}
-                onClick={() => setCategoryView(key)}
-              >
-                <Icon size={16} strokeWidth={1.8} />
-                <span>{label}</span>
-                {isLive && <span className="nav-live-dot" />}
-              </button>
-            ))}
-          </nav>
-          <div className="nav-spacer" />
-          {currentUserId ? (
-            <>
-              <button type="button" className="nav-add-button" onClick={openAddMedia}>
-                <Plus size={15} /> <span>Add source</span>
-              </button>
-              <button
-                type="button"
-                className={`nav-icon-button${categoryView === "saved" ? " active" : ""}`}
-                onClick={() => setCategoryView("saved")}
-                aria-label={`Saved newsletters (${savedStories.length})`}
-                title="Saved Newsletters"
-              >
-                <Bookmark size={18} />
-                {savedStories.length > 0 && <span className="nav-badge">{savedStories.length}</span>}
-              </button>
-              <div className="account-menu" ref={accountRef}>
-                <button
-                  type="button"
-                  className="account-trigger"
-                  onClick={() => setAccountOpen((open) => !open)}
-                  aria-haspopup="menu"
-                  aria-expanded={accountOpen}
-                  aria-label="Account menu"
-                >
-                  <span className="avatar" aria-hidden="true">{initial}</span>
-                  <ChevronDown size={14} className={accountOpen ? "flip" : ""} />
-                </button>
-                {accountOpen && (
-                  <div className="account-popover" role="menu">
-                    <div className="account-head">
-                      <span className="avatar" aria-hidden="true">{initial}</span>
-                      <div>
-                        <strong>{displayName}</strong>
-                        <span>{userEmail && userEmail !== "Reader" ? userEmail : "Personal news feed"}</span>
-                      </div>
-                    </div>
-                    <div className="account-divider" />
-                    <button type="button" role="menuitem" className="account-item account-item-mobile" onClick={openAddMedia}>
-                      <Newspaper size={16} /> Add RSS Source
-                    </button>
-                    <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("journals"); setAccountOpen(false); }}>
-                      <BookOpen size={16} /> Journals
-                    </button>
-                    <button type="button" role="menuitem" className="account-item" onClick={() => { setCategoryView("saved"); setAccountOpen(false); }}>
-                      <Bookmark size={16} /> Saved Newsletters{savedStories.length ? ` (${savedStories.length})` : ""}
-                    </button>
-                    <Link to="/how-trending-works" className="account-item" role="menuitem" onClick={() => setAccountOpen(false)}>
-                      <Sparkles size={16} /> How Trending Works
-                    </Link>
-                    <button type="button" role="menuitem" className="account-item" onClick={openChangePassword}>
-                      <LockKeyhole size={16} /> Change Password
-                    </button>
-                    <div className="account-divider" />
-                    <button type="button" role="menuitem" className="account-item danger" onClick={handleLogout}>
-                      <LogOut size={16} /> Log out
-                    </button>
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <Link to="/login" className="nav-signin-button">
-              <span>Sign in</span>
-            </Link>
-          )}
-        </div>
-        {/* Sub-bar: feed views + quick topic filters (not shown on Broadcast) */}
+      <ElinityNavbar
+        userId={currentUserId}
+        userEmail={userEmail}
+        activeKey={categoryView}
+        onSelectView={setCategoryView}
+        savedCount={savedStories.length}
+        onOpenAddMedia={openAddMedia}
+        onOpenChangePassword={openChangePassword}
+        onLogout={handleLogout}
+      >
+      {/* Sub-bar: feed views + quick topic filters (not shown on Broadcast) */}
         {categoryView !== "broadcast" && (
         <div className="app-subbar">
           {categoryView === "feed" ? (
@@ -1447,7 +1383,7 @@ export default function Dashboard() {
           )}
         </div>
         )}
-      </header>
+      </ElinityNavbar>
       <main className="dashboard-main">
         {categoryView === "journals" ? (
           <div className="dashboard-content">
@@ -1767,7 +1703,7 @@ export default function Dashboard() {
               {loadingStories && stories.length === 0 && (
                 <LoadingScreen label="Loading your news..." />
               )}
-              <div className="story-grid">{pagedStories.map((story) => <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved={savedIds.includes(String(story.id))} onToggleSave={toggleSave} onShare={handleShareStory} isShared={sharedStoryId === String(story.id)} />)}</div>
+              <div className="story-grid">{pagedStories.map((story) => <StoryCard key={story.id} story={story} onOpen={setSelectedStory} saved={savedIds.includes(String(story.id))} onToggleSave={toggleSave} onShare={handleShareStory} isShared={sharedStoryId === String(story.id)} onNotInterested={currentUserId ? handleNotInterested : null} />)}</div>
               {totalPages > 1 && (
                 <nav className="pagination" aria-label="Story pages">
                   <button type="button" className="page-btn page-nav" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page"><ChevronLeft size={16} /> <span>Prev</span></button>
@@ -1894,19 +1830,11 @@ export default function Dashboard() {
         {categoryView === "feed" && <Footer />}
       </main>
       {/* ---------- Mobile bottom dock ---------- */}
-      <nav className="bottom-dock" aria-label="Quick navigation">
-        {navItems.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            className={`dock-item${categoryView === key ? " active" : ""}`}
-            onClick={() => setCategoryView(key)}
-          >
-            <Icon size={20} strokeWidth={1.8} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      <ElinityBottomDock
+        userId={currentUserId}
+        activeKey={categoryView}
+        onSelectView={setCategoryView}
+      />
       {showAddMedia && <div className="reader-backdrop add-media-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !mediaBusy) setShowAddMedia(false); }}>
         <section className="article-reader add-media-dialog" role="dialog" aria-modal="true" aria-labelledby="add-media-title">
           <button className="reader-close icon-button" type="button" onClick={() => setShowAddMedia(false)} aria-label="Close add source form" disabled={mediaBusy}><X size={21} /></button>
@@ -2034,6 +1962,11 @@ export default function Dashboard() {
             <div className="reader-action-row">
               <button type="button" className="reader-save-button" onClick={() => toggleSave(selectedStory)}><Bookmark size={16} fill={savedIds.includes(String(selectedStory.id)) ? "currentColor" : "none"} />{savedIds.includes(String(selectedStory.id)) ? "Saved to reading list" : "Save to reading list"}</button>
               <button type="button" className="reader-save-button reader-share-button" onClick={() => handleShareStory(selectedStory)}>{sharedStoryId === String(selectedStory.id) ? <Check size={16} /> : <Share2 size={16} />}{sharedStoryId === String(selectedStory.id) ? "Link copied!" : "Share article"}</button>
+              {currentUserId && (
+                <button type="button" className="reader-save-button" onClick={() => handleNotInterested(selectedStory)}>
+                  <ThumbsDown size={16} /> Not interested
+                </button>
+              )}
             </div>
           </div>
         </section>

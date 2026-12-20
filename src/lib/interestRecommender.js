@@ -16,9 +16,15 @@ const STOPWORDS = new Set([
   "this", "what", "when", "where", "which", "while", "their", "there", "these",
   "those", "have", "has", "had", "will", "would", "could", "should", "been",
   "being", "more", "most", "some", "such", "than", "then", "also", "just",
-  "only", "into", "says", "said", "amid", "near", "here", "news", "report",
+  "only", "says", "said", "amid", "near", "here", "news", "report",
   "reports", "latest", "update", "updates", "live", "today", "watch", "read",
   "video", "story", "stories", "india", "world", "first", "years", "year",
+  "she", "her", "hers", "him", "his", "they", "them", "you", "your", "our",
+  "before", "wanted", "wants", "want", "work", "working", "worked", "works",
+  "made", "make", "making", "gets", "getting", "take", "took", "come", "came",
+  "going", "goes", "back", "still", "even", "much", "many", "very", "well",
+  "good", "best", "other", "another", "doing", "having", "because", "under",
+  "between", "through", "during", "without", "again", "every", "never", "always",
 ]);
 
 const SHORT_TERM_MAX_EVENTS = 15;
@@ -178,11 +184,14 @@ export async function recordUserInterestEvent(userId, article, eventType = "read
       nextSources[features.source] = (nextSources[features.source] || 0) + weight * 0.8;
     }
 
+    const prevTagFlags = prevLong.tag_flags || {};
     const nextTags = {};
     for (const [k, v] of Object.entries(prevLong.tags || {})) {
+      if (getTagFlag(existing, k) === 0) continue;
       nextTags[k] = Number(v) * longDecay;
     }
     for (const [tag, tagScore] of Object.entries(features.tags)) {
+      if (getTagFlag(existing, tag) === 0) continue;
       nextTags[tag] = (nextTags[tag] || 0) + weight * (tagScore / 3.0);
     }
 
@@ -190,6 +199,7 @@ export async function recordUserInterestEvent(userId, article, eventType = "read
       categories: pruneTopMap(nextCategories, 25),
       tags: pruneTopMap(nextTags, MAX_STORED_TAGS),
       sources: pruneTopMap(nextSources, 30),
+      tag_flags: prevTagFlags,
     };
 
     // Short-term window: keep last 15 interactions
@@ -231,30 +241,31 @@ export async function recordUserInterestEvent(userId, article, eventType = "read
 /**
  * Remove a specific topic keyword from both short-term and long-term interest profiles.
  */
+export function getTagFlag(profile, tag) {
+  const key = String(tag || "").toLowerCase();
+  if (!key || !profile) return 1;
+  const topFlag = profile?.keyword_flags?.[key];
+  const nestedFlag = profile?.long_term_weights?.tag_flags?.[key];
+  if (topFlag === 0 || nestedFlag === 0) return 0;
+  return 1;
+}
+
 export async function removeUserInterestTag(userId, profile, tagToRemove) {
   if (!profile || !tagToRemove) return profile;
   const target = String(tagToRemove).toLowerCase();
 
-  const prevLong = profile.long_term_weights || { categories: {}, tags: {}, sources: {} };
-  const nextTags = { ...(prevLong.tags || {}) };
-  delete nextTags[target];
-
-  const nextShort = Array.isArray(profile.short_term_events)
-    ? profile.short_term_events.map((ev) => ({
-        ...ev,
-        tags: Array.isArray(ev.tags)
-          ? ev.tags.filter((t) => String(t).toLowerCase() !== target)
-          : [],
-      }))
-    : [];
+  const prevLong = profile.long_term_weights || { categories: {}, tags: {}, sources: {}, tag_flags: {} };
+  const nextTagFlags = {
+    ...(prevLong.tag_flags || {}),
+    [target]: 0,
+  };
 
   const updatedProfile = {
     ...profile,
     long_term_weights: {
       ...prevLong,
-      tags: nextTags,
+      tag_flags: nextTagFlags,
     },
-    short_term_events: nextShort,
     updated_at: new Date().toISOString(),
   };
 
@@ -264,7 +275,7 @@ export async function removeUserInterestTag(userId, profile, tagToRemove) {
         .from("user_interest_profiles")
         .upsert(updatedProfile, { onConflict: "user_id" });
       if (error) {
-        console.warn("Interest tag remove notice:", error.message);
+        console.warn("Interest tag flag notice:", error.message);
       }
     } catch {
       // Non-blocking
@@ -290,7 +301,7 @@ export async function clearUserInterestProfile(userId) {
 /**
  * Combine LSTUR Short-Term + Long-Term weights into a unified user vector.
  */
-function buildUnifiedUserVector(profile) {
+export function buildUnifiedUserVector(profile) {
   if (!profile) return null;
 
   const long = profile.long_term_weights || { categories: {}, tags: {}, sources: {} };
@@ -311,8 +322,16 @@ function buildUnifiedUserVector(profile) {
     if (ev.category) shortCats[ev.category] = (shortCats[ev.category] || 0) + w * 1.5;
     if (ev.source) shortSources[ev.source] = (shortSources[ev.source] || 0) + w * 0.8;
     for (const tag of ev.tags || []) {
+      if (getTagFlag(profile, tag) === 0) continue;
       shortTags[tag] = (shortTags[tag] || 0) + w;
     }
+  }
+
+  // Filter long-term tags by flag (only flag === 1 are active/visible)
+  const activeLongTags = {};
+  for (const [k, v] of Object.entries(long.tags || {})) {
+    if (getTagFlag(profile, k) === 0) continue;
+    activeLongTags[k] = v;
   }
 
   // Normalize maps so long-term and short-term combine cleanly
@@ -327,7 +346,7 @@ function buildUnifiedUserVector(profile) {
 
   const lCat = normalize(long.categories);
   const sCat = normalize(shortCats);
-  const lTag = normalize(long.tags);
+  const lTag = normalize(activeLongTags);
   const sTag = normalize(shortTags);
   const lSrc = normalize(long.sources);
   const sSrc = normalize(shortSources);
@@ -350,6 +369,149 @@ function buildUnifiedUserVector(profile) {
   };
 }
 
+export function getNegativeProfile(profile) {
+  const neg = profile?.long_term_weights?.negative_profile;
+  return {
+    categories: neg?.categories || {},
+    tags: neg?.tags || {},
+    sources: neg?.sources || {},
+    hidden_links: Array.isArray(neg?.hidden_links) ? neg.hidden_links : [],
+    events: Array.isArray(neg?.events) ? neg.events : [],
+  };
+}
+
+export async function recordUserNotInterested(userId, profile, article) {
+  if (!userId || !article) return profile;
+  const features = extractArticleFeatures(article);
+  const nowIso = new Date().toISOString();
+  const link = String(article.link || article.url || article.id || "").trim();
+
+  const existing = profile || {
+    user_id: userId,
+    long_term_weights: { categories: {}, tags: {}, sources: {}, tag_flags: {} },
+    short_term_events: [],
+    total_reads: 0,
+    updated_at: nowIso,
+  };
+
+  const prevLong = existing.long_term_weights || { categories: {}, tags: {}, sources: {}, tag_flags: {} };
+  const prevNeg = getNegativeProfile(existing);
+
+  const nextNegCats = { ...prevNeg.categories };
+  if (features.category) {
+    nextNegCats[features.category] = (nextNegCats[features.category] || 0) + 1.5;
+  }
+
+  const nextNegSources = { ...prevNeg.sources };
+  if (features.source) {
+    nextNegSources[features.source] = (nextNegSources[features.source] || 0) + 0.8;
+  }
+
+  const nextNegTags = { ...prevNeg.tags };
+  for (const [tag, tagScore] of Object.entries(features.tags)) {
+    nextNegTags[tag] = (nextNegTags[tag] || 0) + (tagScore / 3.0) * 1.65;
+  }
+
+  const nextHiddenLinks = link
+    ? [link, ...prevNeg.hidden_links.filter((l) => l !== link)].slice(0, 150)
+    : prevNeg.hidden_links;
+
+  const nextNegEvents = [
+    {
+      title: String(article.title || "Untitled").slice(0, 220),
+      link,
+      category: features.category || "general",
+      source: features.source || "",
+      tags: features.topTagList,
+      ts: nowIso,
+    },
+    ...prevNeg.events.filter((e) => !link || e.link !== link),
+  ].slice(0, 60);
+
+  const updatedProfile = {
+    ...existing,
+    user_id: userId,
+    long_term_weights: {
+      ...prevLong,
+      negative_profile: {
+        categories: pruneTopMap(nextNegCats, 25),
+        tags: pruneTopMap(nextNegTags, MAX_STORED_TAGS),
+        sources: pruneTopMap(nextNegSources, 30),
+        hidden_links: nextHiddenLinks,
+        events: nextNegEvents,
+      },
+    },
+    updated_at: nowIso,
+  };
+
+  try {
+    await supabase
+      .from("user_interest_profiles")
+      .upsert(updatedProfile, { onConflict: "user_id" });
+  } catch {
+    // Non-blocking
+  }
+
+  return updatedProfile;
+}
+
+export async function removeNotInterestedTag(userId, profile, tagToRemove) {
+  if (!profile || !tagToRemove) return profile;
+  const target = String(tagToRemove).toLowerCase();
+  const prevLong = profile.long_term_weights || { categories: {}, tags: {}, sources: {} };
+  const prevNeg = getNegativeProfile(profile);
+
+  const nextNegTags = { ...prevNeg.tags };
+  delete nextNegTags[target];
+
+  const updatedProfile = {
+    ...profile,
+    long_term_weights: {
+      ...prevLong,
+      negative_profile: {
+        ...prevNeg,
+        tags: nextNegTags,
+      },
+    },
+    updated_at: new Date().toISOString(),
+  };
+
+  if (userId) {
+    try {
+      await supabase
+        .from("user_interest_profiles")
+        .upsert(updatedProfile, { onConflict: "user_id" });
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  return updatedProfile;
+}
+
+export async function clearNotInterestedProfile(userId, profile) {
+  if (!profile) return profile;
+  const prevLong = profile.long_term_weights || { categories: {}, tags: {}, sources: {} };
+  const updatedProfile = {
+    ...profile,
+    long_term_weights: {
+      ...prevLong,
+      negative_profile: { categories: {}, tags: {}, sources: {}, hidden_links: [], events: [] },
+    },
+    updated_at: new Date().toISOString(),
+  };
+  if (userId) {
+    try {
+      await supabase
+        .from("user_interest_profiles")
+        .upsert(updatedProfile, { onConflict: "user_id" });
+    } catch {
+      // Non-blocking
+    }
+  }
+  return updatedProfile;
+}
+
 /**
  * Return top learned topic tags/categories for UI display ("Tuned to: ...").
  */
@@ -357,9 +519,20 @@ export function getTopUserInterests(profile, limit = 4) {
   const vec = buildUnifiedUserVector(profile);
   if (!vec) return [];
   return Object.entries(vec.tags)
+    .filter(([tag]) => tag.length >= 3 && !STOPWORDS.has(tag.toLowerCase()))
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([tag]) => tag);
+}
+
+export function getTopUserCategories(profile, limit = 4) {
+  const vec = buildUnifiedUserVector(profile);
+  if (!vec) return [];
+  return Object.entries(vec.categories || {})
+    .filter(([cat, score]) => cat && cat !== "general" && score > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([cat]) => cat);
 }
 
 /**
@@ -371,29 +544,53 @@ export function rankStoriesForUser(stories, profile) {
   if (!Array.isArray(stories) || stories.length === 0) return [];
 
   const userVec = buildUnifiedUserVector(profile);
+  const neg = getNegativeProfile(profile);
+  const hiddenSet = new Set(neg.hidden_links || []);
+  const hasNeg =
+    Object.keys(neg.tags || {}).length > 0 ||
+    Object.keys(neg.categories || {}).length > 0;
+
+  const normalizeNeg = (map) => {
+    const vals = Object.values(map || {});
+    if (vals.length === 0) return {};
+    const maxVal = Math.max(0.0001, ...vals);
+    const out = {};
+    for (const [k, v] of Object.entries(map || {})) out[k] = v / maxVal;
+    return out;
+  };
+  const negTagsNorm = normalizeNeg(neg.tags);
+  const negCatsNorm = normalizeNeg(neg.categories);
+  const negSrcNorm = normalizeNeg(neg.sources);
+
   const now = Date.now();
   const total = stories.length;
 
   // Cold-start ramp: 0 reads -> 0 personal weight; >= 5 reads -> 0.62 personal weight
-  const personalWeight = userVec
-    ? Math.min(0.62, 0.25 + (userVec.totalReads || 1) * 0.08)
-    : 0;
+  const personalWeight =
+    userVec || hasNeg
+      ? Math.min(0.62, 0.25 + (userVec?.totalReads || 1) * 0.08)
+      : 0;
   const popularityWeight = 1 - personalWeight;
 
-  const scored = stories.map((story, idx) => {
+  const visibleStories = stories.filter((story) => {
+    const link = String(story.link || story.url || story.id || "").trim();
+    return !link || !hiddenSet.has(link);
+  });
+
+  const scored = visibleStories.map((story, idx) => {
     // PP-Rec Time-Aware Popularity:
     // Combines position (AI importance order from news_cache) + 12h recency half-life
     const pubMs = story.publishedAt ? new Date(story.publishedAt).getTime() : now;
     const ageHours = Math.max(0, (now - (Number.isFinite(pubMs) ? pubMs : now)) / 3600000);
     const timeDecay = Math.pow(0.5, ageHours / 12);
     const importancePrior = 1 - idx / Math.max(1, total);
-    const popScore = (0.55 * timeDecay + 0.45 * importancePrior);
+    const popScore = 0.55 * timeDecay + 0.45 * importancePrior;
 
+    const feat = extractArticleFeatures(story);
     let personalScore = 0;
     const matchedTopics = [];
 
     if (userVec) {
-      const feat = extractArticleFeatures(story);
       const catMatch = userVec.categories[feat.category] || 0;
       const srcMatch = userVec.sources[feat.source] || 0;
 
@@ -411,14 +608,37 @@ export function rankStoriesForUser(stories, profile) {
       personalScore = 0.55 * tagSim + 0.35 * catMatch + 0.10 * srcMatch;
     }
 
-    const finalScore = personalWeight * personalScore + popularityWeight * popScore;
+    // Disinterest penalty (-5 vs +3 ratio: ~1.65x stronger than positive match)
+    let negativePenalty = 0;
+    if (hasNeg) {
+      const nCat = negCatsNorm[feat.category] || 0;
+      const nSrc = negSrcNorm[feat.source] || 0;
+      let nDot = 0;
+      let nNorm = 0;
+      for (const [tag, w] of Object.entries(feat.tags)) {
+        nNorm += w;
+        const nVal = negTagsNorm[tag] || 0;
+        if (nVal > 0) nDot += nVal * w;
+      }
+      const nTagSim = nNorm > 0 ? Math.min(1, (nDot / nNorm) * 2.2) : 0;
+      negativePenalty = (0.55 * nTagSim + 0.35 * nCat + 0.10 * nSrc) * 1.65;
+    }
+
+    const netPersonalScore = personalScore - negativePenalty;
+    const finalScore = personalWeight * netPersonalScore + popularityWeight * popScore;
     return {
       ...story,
       _personalScore: finalScore,
+      _positiveScore: personalScore,
+      _negativePenalty: negativePenalty,
       _matchedTopics: matchedTopics.slice(0, 3),
     };
   });
 
-  scored.sort((a, b) => b._personalScore - a._personalScore);
-  return scored;
+  // Hide purely disinterested articles that have almost no positive interest match
+  const filtered = scored.filter(
+    (s) => !(s._negativePenalty > 0.45 && s._positiveScore < 0.08)
+  );
+  filtered.sort((a, b) => b._personalScore - a._personalScore);
+  return filtered;
 }

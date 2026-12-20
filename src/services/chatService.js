@@ -1,8 +1,14 @@
 import { supabase } from "../supabaseClient";
 import { neonSql } from "../neonClient";
+import {
+  loadUserInterestProfile,
+  getTopUserInterests,
+  getTopUserCategories,
+  rankStoriesForUser,
+} from "../lib/interestRecommender";
 
 const CHITCHAT_RE = /^(hi|hello|hey|hii+|hola|yo|sup|good\s*(morning|afternoon|evening|night)|how are you|who are you|what is your name|what's your name|thanks|thank you|bye|goodbye|ok|okay|cool|nice|great|tell me a joke)[!.?\s]*$/i;
-const NEWS_INTENT_RE = /\b(news|article|articles|trending|headline|headlines|summary|summarize|dossier|report|breaking|latest|today|update|updates|geopolitics|politics|sports|tech|technology|finance|market|markets|movie|movies|india|world|war|election|ai)\b/i;
+const NEWS_INTENT_RE = /\b(news|article|articles|trending|headline|headlines|summary|summarize|dossier|report|breaking|latest|today|update|updates|geopolitics|politics|sports|tech|technology|finance|market|markets|movie|movies|india|world|war|election|ai|interest|interests|recommend|recommended|personalized|for me)\b/i;
 
 function shouldRetrieveArticles(query, pageContext) {
   const q = String(query || "").trim();
@@ -18,6 +24,9 @@ const STOPWORDS = new Set([
   "which", "who", "how", "why", "are", "was", "were", "have", "has", "had",
   "this", "that", "these", "those", "latest", "news", "today", "tell", "give",
   "summarize", "summary", "explain", "can", "you", "please", "top", "trending",
+  "topic", "topics", "like", "most", "write", "written", "interest", "interests",
+  "profile", "based", "personal", "personalized", "recommend", "recommended",
+  "show", "find", "here", "there", "some", "more", "very", "really", "well",
 ]);
 
 function extractKeywords(query) {
@@ -107,14 +116,19 @@ async function fetchVectorContext(query) {
   return results;
 }
 
-async function fetchElinityContext(query) {
+async function fetchElinityContext(query, interestProfile = null, userInterests = []) {
+  const rawKeywords = extractKeywords(query);
+  const keywords = rawKeywords.length > 0 ? rawKeywords : userInterests.slice(0, 5);
+  const vectorQuery = rawKeywords.length > 0 || userInterests.length === 0
+    ? query
+    : userInterests.slice(0, 5).join(" ");
+
   // Prefer persistent pgvector semantic search over past news & dossiers
-  const vectorHits = await fetchVectorContext(query);
+  const vectorHits = await fetchVectorContext(vectorQuery);
   if (vectorHits.length >= 2) {
     return vectorHits.slice(0, 8);
   }
 
-  const keywords = extractKeywords(query);
   const neonItems = [];
   const supabaseItems = [];
   const seenKeys = new Set();
@@ -170,14 +184,27 @@ async function fetchElinityContext(query) {
     const scored = (data || []).map((r) => {
       const title = r.ai_headline || r.original_title || "";
       const hay = `${title} ${r.ai_summary || ""} ${r.category || ""} ${r.source || ""}`.toLowerCase();
-      const hits = keywords.reduce((acc, kw) => acc + (hay.includes(kw) ? 1 : 0), 0);
-      return { r, title, hits };
+      const hits = rawKeywords.reduce((acc, kw) => acc + (hay.includes(kw) ? 1 : 0), 0);
+      return {
+        r,
+        title,
+        hits,
+        category: r.category,
+        source: r.source,
+        summary: r.ai_summary,
+        publishedAt: r.published_at,
+      };
     });
-    scored.sort((a, b) => b.hits - a.hits);
 
-    const picks = keywords.length > 0 && scored.some((s) => s.hits > 0)
-      ? scored.filter((s) => s.hits > 0).slice(0, 5)
-      : scored.slice(0, 5);
+    const personalized = interestProfile ? rankStoriesForUser(scored, interestProfile) : scored;
+    personalized.sort((a, b) => {
+      if (rawKeywords.length > 0 && b.hits !== a.hits) return b.hits - a.hits;
+      return (b._personalScore || 0) - (a._personalScore || 0);
+    });
+
+    const picks = rawKeywords.length > 0 && personalized.some((s) => s.hits > 0)
+      ? personalized.filter((s) => s.hits > 0).slice(0, 5)
+      : personalized.slice(0, 5);
 
     for (const { r, title } of picks) {
       if (!title) continue;
@@ -203,11 +230,23 @@ export async function askElinityChatbot({
   messages,
   includeWebSearch = true,
   pageContext = null,
+  userId = null,
 }) {
   const latestUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content || "";
   const needsArticles = shouldRetrieveArticles(latestUserMsg, pageContext);
 
-  const contextItems = needsArticles ? await fetchElinityContext(latestUserMsg) : [];
+  let interestProfile = null;
+  let userInterests = [];
+  let userInterestCategories = [];
+  if (userId) {
+    interestProfile = await loadUserInterestProfile(userId);
+    userInterests = interestProfile ? getTopUserInterests(interestProfile, 8) : [];
+    userInterestCategories = interestProfile ? getTopUserCategories(interestProfile, 4) : [];
+  }
+
+  const contextItems = needsArticles
+    ? await fetchElinityContext(latestUserMsg, interestProfile, userInterests)
+    : [];
 
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -215,6 +254,8 @@ export async function askElinityChatbot({
     body: JSON.stringify({
       messages,
       contextItems,
+      userInterests,
+      userInterestCategories,
       includeWebSearch: needsArticles ? includeWebSearch : false,
       pageContext: needsArticles ? pageContext : null,
       isGreeting: !needsArticles,

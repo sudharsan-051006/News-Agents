@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import TrendingAgentsPage from "./pages/TrendingAgentsPage";
 import InvestigativeArticlePage from "./pages/InvestigativeArticlePage";
 import LegalPage from "./pages/LegalPage";
+import InterestsPage from "./pages/InterestsPage";
 
 function App() {
   return (
@@ -31,6 +32,14 @@ function App() {
         <Route path="/terms" element={<Navigate to="/legal" replace />} />
 
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route
+          path="/interests"
+          element={
+            <ProtectedRoute>
+              <InterestsPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="/broadcast" element={<Navigate to="/dashboard?view=broadcast" replace />} />
         <Route path="/live" element={<Navigate to="/dashboard?view=broadcast" replace />} />

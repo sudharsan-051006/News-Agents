@@ -93,6 +93,8 @@ export default async function handler(req, res) {
       text = "",
       messages = [],
       contextItems = [],
+      userInterests = [],
+      userInterestCategories = [],
       includeWebSearch = true,
       pageContext = null,
       isGreeting = false,
@@ -156,8 +158,20 @@ export default async function handler(req, res) {
       });
     }
 
+    const isPersonalizedAsk =
+      /\b(my interest|my interests|interest profile|topics i like|what i like|for me|recommend|recommended|personalized)\b/i.test(
+        latestUserMsg
+      ) ||
+      /^(what('?s| is)?\s+(the\s+)?)?(latest|today'?s|top|breaking|current|give me|show me|any)?\s*(news|headlines|stories|updates?)[\s?.!]*$/i.test(
+        latestUserMsg.trim()
+      );
+
     if (!isGreeting && (includeWebSearch || sources.length < 2)) {
-      const webHits = await searchDuckDuckGo(latestUserMsg, 3);
+      const searchQuery =
+        isPersonalizedAsk && Array.isArray(userInterests) && userInterests.length > 0
+          ? `${userInterests.slice(0, 3).join(" ")} latest news`
+          : latestUserMsg;
+      const webHits = await searchDuckDuckGo(searchQuery, 3);
       for (const hit of webHits) {
         if (!sources.some((s) => s.url && s.url === hit.url)) {
           sources.push(hit);
@@ -178,15 +192,30 @@ export default async function handler(req, res) {
       latestUserMsg
     );
 
+    const catList = Array.isArray(userInterestCategories) ? userInterestCategories.filter(Boolean) : [];
+    const topicList = Array.isArray(userInterests) ? userInterests.filter(Boolean).slice(0, 8) : [];
+    const interestsLine =
+      catList.length > 0 || topicList.length > 0
+        ? `The reader follows these categories (${catList.join(", ") || "General"}) and keywords (${topicList.join(", ") || "none yet"}). Address them as "you" ("You follow...", "Based on your interests..."), NEVER say "I am interested in...". Do not use ** markdown asterisks. Summarize the matching stories from Context Sources below that relate to their interests.`
+        : isPersonalizedAsk
+        ? "The reader has no saved interest keywords yet. Answer in plain text (no ** markdown asterisks), summarize the top stories from Context Sources below, and briefly mention they can read or save stories on Elinity to build their interest profile."
+        : "";
+
     const systemPrompt = isGreeting
-      ? isPlatformQuestion
-        ? `You are Elinity AI, a friendly assistant for Elinity. Answer concisely using this platform info:\n${PLATFORM_KNOWLEDGE}`
-        : "You are Elinity AI, a friendly, helpful assistant for the Elinity news platform. Chat naturally and concisely with the user."
+      ? [
+          isPlatformQuestion
+            ? `You are Elinity AI, a friendly assistant for Elinity. Answer concisely using this platform info:\n${PLATFORM_KNOWLEDGE}`
+            : "You are Elinity AI, a friendly, helpful assistant for the Elinity news platform. Chat naturally and concisely with the user.",
+          interestsLine,
+        ]
+          .filter(Boolean)
+          .join("\n")
       : [
           "You are Elinity AI, a concise, accurate news research assistant.",
           "Answer using the numbered Context Sources below (Elinity articles and web search results).",
           "Cite sources inline using [1], [2], etc. when stating facts.",
           "If the sources do not contain enough information, say so honestly instead of guessing.",
+          interestsLine,
           isPlatformQuestion ? `\nPlatform Info:\n${PLATFORM_KNOWLEDGE}` : "",
           "",
           "Context Sources:",
@@ -208,6 +237,8 @@ export default async function handler(req, res) {
         ],
         temperature: 0.3,
         max_tokens: 280,
+        frequency_penalty: 0.6,
+        presence_penalty: 0.3,
       }),
       signal: AbortSignal.timeout(90000),
     });
