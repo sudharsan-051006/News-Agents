@@ -209,6 +209,14 @@ export function ElinityNavbar({
                     <Network size={16} /> Your Interests &amp; History
                   </Link>
                   <Link
+                    to="/newspaper"
+                    className="account-item"
+                    role="menuitem"
+                    onClick={() => setAccountOpen(false)}
+                  >
+                    <Newspaper size={16} /> Daily 3-Page Newspaper
+                  </Link>
+                  <Link
                     to="/how-trending-works"
                     className="account-item"
                     role="menuitem"

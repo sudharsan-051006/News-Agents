@@ -9,6 +9,7 @@ import TrendingAgentsPage from "./pages/TrendingAgentsPage";
 import InvestigativeArticlePage from "./pages/InvestigativeArticlePage";
 import LegalPage from "./pages/LegalPage";
 import InterestsPage from "./pages/InterestsPage";
+import NewspaperPage from "./pages/NewspaperPage";
 
 function App() {
   return (
@@ -37,6 +38,22 @@ function App() {
           element={
             <ProtectedRoute>
               <InterestsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/newspaper"
+          element={
+            <ProtectedRoute>
+              <NewspaperPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/newspaper/:id"
+          element={
+            <ProtectedRoute>
+              <NewspaperPage />
             </ProtectedRoute>
           }
         />

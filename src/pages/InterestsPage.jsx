@@ -22,6 +22,7 @@ import {
 } from "../lib/interestRecommender";
 import { ElinityNavbar, ElinityBottomDock } from "../components/ElinityNavbar";
 import NewsChatbot from "../components/NewsChatbot";
+import { formatSourceLabel } from "../utils/sourceLabel";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
 import "../styles/InterestsPage.css";
@@ -813,7 +814,7 @@ export default function InterestsPage() {
                         {EVENT_LABELS[ev.event_type] || ev.event_type}
                       </span>
                       {ev.category && <span className="interests-event-tag">{ev.category}</span>}
-                      {ev.source && <span>{ev.source}</span>}
+                      {ev.source && <span>{formatSourceLabel(ev.source)}</span>}
                       {ev.dwell_seconds ? (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                           <Clock size={12} /> {ev.dwell_seconds}s
