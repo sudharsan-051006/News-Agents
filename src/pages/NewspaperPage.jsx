@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useRef, useState } from "react";
+import React, { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import HTMLFlipBook from "react-pageflip";
 import {
@@ -13,8 +13,9 @@ import NewsChatbot from "../components/NewsChatbot";
 import "../styles/Dashboard.css";
 import "../styles/NewspaperPage.css";
 
-const NewspaperSheet = forwardRef(
-  ({ page, pageIdx, totalPages, selectedEdition }, ref) => {
+const NewspaperSheet = memo(
+  forwardRef(
+    ({ page, pageIdx, totalPages, selectedEdition }, ref) => {
     const [brokenHeroImg, setBrokenHeroImg] = useState(false);
     const hero = page?.hero || null;
     const showHeroPhoto = Boolean(hero?.has_verified_photo && hero?.image_url && !brokenHeroImg);
@@ -102,7 +103,7 @@ const NewspaperSheet = forwardRef(
         </div>
       </div>
     );
-  }
+  })
 );
 NewspaperSheet.displayName = "NewspaperSheet";
 
@@ -157,12 +158,18 @@ export default function NewspaperPage() {
     };
   }, [paramId]);
 
-  const goToPage = (nextIdx) => {
-    const maxIdx = Math.max(0, (selectedEdition?.pages_json?.pages?.length || 3) - 1);
-    const clamped = Math.max(0, Math.min(maxIdx, nextIdx));
-    bookRef.current?.pageFlip()?.flip(clamped);
-    setPageIndex(clamped);
-  };
+  const goToPage = useCallback(
+    (nextIdx) => {
+      const maxIdx = Math.max(0, (selectedEdition?.pages_json?.pages?.length || 3) - 1);
+      const clamped = Math.max(0, Math.min(maxIdx, nextIdx));
+      bookRef.current?.pageFlip()?.flip(clamped);
+    },
+    [selectedEdition]
+  );
+
+  const handleFlip = useCallback((e) => {
+    setPageIndex(Number(e?.data ?? 0));
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -254,13 +261,13 @@ export default function NewspaperPage() {
               minHeight={isMobile ? 480 : 580}
               maxHeight={isMobile ? 920 : 1040}
               showCover={false}
-              drawShadow={true}
-              maxShadowOpacity={0.5}
-              flippingTime={650}
+              drawShadow={!isMobile}
+              maxShadowOpacity={isMobile ? 0 : 0.45}
+              flippingTime={isMobile ? 450 : 650}
               useMouseEvents={true}
               mobileScrollSupport={true}
               usePortrait={true}
-              onFlip={(e) => setPageIndex(Number(e?.data ?? 0))}
+              onFlip={handleFlip}
             >
               {pages.map((pg, idx) => (
                 <NewspaperSheet

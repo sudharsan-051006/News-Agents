@@ -110,9 +110,16 @@
 
 .newspaper-single-stage .stf__parent,
 .newspaper-single-stage .stf__wrapper,
-.newspaper-single-stage .stf__block,
+.newspaper-single-stage .stf__block {
+  background: #050505 !important;
+}
+
 .newspaper-single-stage .stf__item {
   background: #0b0b0d !important;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
 }
 
 .newspaper-sheet {
@@ -126,6 +133,9 @@
   box-sizing: border-box;
   overflow: hidden;
   position: relative;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 .newspaper-sheet-scroll {
@@ -287,6 +297,9 @@
   .newspaper-action-btn {
     padding: 6px 11px;
     font-size: 11px;
+  }
+  .newspaper-sheet {
+    box-shadow: none;
   }
   .newspaper-sheet-scroll {
     padding: 16px 14px;
