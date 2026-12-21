@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { forwardRef, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import HTMLFlipBook from "react-pageflip";
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,15 +13,116 @@ import NewsChatbot from "../components/NewsChatbot";
 import "../styles/Dashboard.css";
 import "../styles/NewspaperPage.css";
 
+const NewspaperSheet = forwardRef(
+  ({ page, pageIdx, totalPages, selectedEdition }, ref) => {
+    const [brokenHeroImg, setBrokenHeroImg] = useState(false);
+    const hero = page?.hero || null;
+    const showHeroPhoto = Boolean(hero?.has_verified_photo && hero?.image_url && !brokenHeroImg);
+
+    return (
+      <div ref={ref} data-density="soft" className="newspaper-sheet">
+        <div className="newspaper-sheet-scroll">
+          <header className="newspaper-masthead">
+            <a
+              href="/dashboard"
+              className="newspaper-masthead-brand"
+              aria-label="Back to Elinity Dashboard"
+            >
+              {pageIdx === 0 ? (
+                <img
+                  src="/logo.png"
+                  alt="Elinity"
+                  className="newspaper-masthead-logo"
+                />
+              ) : (
+                <span className="special-e newspaper-e-logo" aria-label="Elinity">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+              )}
+            </a>
+            <div className="newspaper-masthead-meta">
+              {selectedEdition.title} &bull; {selectedEdition.edition_date} &bull; Page {pageIdx + 1} of {totalPages}
+            </div>
+          </header>
+
+          {pageIdx === 0 && selectedEdition.editor_note && (
+            <div className="newspaper-editor-note">
+              <strong style={{ color: "#ef4444" }}>Editor&apos;s Note:</strong>{" "}
+              {selectedEdition.editor_note}
+            </div>
+          )}
+
+          {hero && (
+            <section className={`newspaper-hero${showHeroPhoto ? " with-photo" : ""}`}>
+              {showHeroPhoto && (
+                <img
+                  src={hero.image_url}
+                  alt={hero.title || "Lead story"}
+                  className="newspaper-hero-photo"
+                  onError={() => setBrokenHeroImg(true)}
+                />
+              )}
+              <div>
+                <h2>{hero.title}</h2>
+                <p className="newspaper-story-body">{hero.summary}</p>
+                {hero.link && (
+                  <a
+                    href={hero.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="newspaper-read-link"
+                  >
+                    Source <ExternalLink size={12} />
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
+
+          <section className="newspaper-columns">
+            {(page?.stories || []).map((st, sIdx) => (
+              <div key={`${st.title}-${sIdx}`} className="newspaper-col-card">
+                <h3>{st.title}</h3>
+                <p className="newspaper-story-body">{st.summary}</p>
+                {st.link && (
+                  <a
+                    href={st.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="newspaper-read-link"
+                  >
+                    Source <ExternalLink size={11} />
+                  </a>
+                )}
+              </div>
+            ))}
+          </section>
+        </div>
+      </div>
+    );
+  }
+);
+NewspaperSheet.displayName = "NewspaperSheet";
+
 export default function NewspaperPage() {
   const { id: paramId } = useParams();
+  const bookRef = useRef(null);
   const [userId, setUserId] = useState(null);
-  const [userEmail, setUserEmail] = useState("");
   const [editions, setEditions] = useState([]);
   const [selectedEdition, setSelectedEdition] = useState(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [brokenHeroImg, setBrokenHeroImg] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -33,7 +135,6 @@ export default function NewspaperPage() {
         return;
       }
       setUserId(user.id);
-      setUserEmail(user.email || "");
 
       const { data } = await supabase
         .from("daily_newspapers")
@@ -56,23 +157,23 @@ export default function NewspaperPage() {
     };
   }, [paramId]);
 
-  useEffect(() => {
-    setBrokenHeroImg(false);
-  }, [pageIndex, selectedEdition?.id]);
+  const goToPage = (nextIdx) => {
+    const maxIdx = Math.max(0, (selectedEdition?.pages_json?.pages?.length || 3) - 1);
+    const clamped = Math.max(0, Math.min(maxIdx, nextIdx));
+    bookRef.current?.pageFlip()?.flip(clamped);
+    setPageIndex(clamped);
+  };
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "ArrowRight") setPageIndex((p) => Math.min(2, p + 1));
-      if (e.key === "ArrowLeft") setPageIndex((p) => Math.max(0, p - 1));
+      if (e.key === "ArrowRight") bookRef.current?.pageFlip()?.flipNext();
+      if (e.key === "ArrowLeft") bookRef.current?.pageFlip()?.flipPrev();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const pages = selectedEdition?.pages_json?.pages || [];
-  const currentPage = pages[pageIndex] || null;
-  const hero = currentPage?.hero || null;
-  const showHeroPhoto = Boolean(hero?.has_verified_photo && hero?.image_url && !brokenHeroImg);
 
   return (
     <div className="newspaper-page">
@@ -90,7 +191,7 @@ export default function NewspaperPage() {
                 role="tab"
                 aria-selected={pageIndex === t.idx}
                 className={`newspaper-tab-btn${pageIndex === t.idx ? " active" : ""}`}
-                onClick={() => setPageIndex(t.idx)}
+                onClick={() => goToPage(t.idx)}
               >
                 {t.label}
               </button>
@@ -102,7 +203,7 @@ export default function NewspaperPage() {
               type="button"
               className="newspaper-action-btn"
               disabled={pageIndex === 0}
-              onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
+              onClick={() => goToPage(pageIndex - 1)}
             >
               <ChevronLeft size={14} /> Prev Page
             </button>
@@ -110,7 +211,7 @@ export default function NewspaperPage() {
               type="button"
               className="newspaper-action-btn"
               disabled={pageIndex >= Math.max(0, pages.length - 1)}
-              onClick={() => setPageIndex((p) => Math.min(pages.length - 1, p + 1))}
+              onClick={() => goToPage(pageIndex + 1)}
             >
               Next Page <ChevronRight size={14} />
             </button>
@@ -150,7 +251,7 @@ export default function NewspaperPage() {
           <div className="newspaper-sheet" style={{ textAlign: "center", padding: 48, color: "#a1a1aa" }}>
             Loading your daily 3-page newspaper...
           </div>
-        ) : !selectedEdition || !currentPage ? (
+        ) : !selectedEdition || pages.length === 0 ? (
           <div className="newspaper-sheet" style={{ textAlign: "center", padding: 48 }}>
             <Newspaper size={32} color="#ef4444" style={{ marginBottom: 10 }} />
             <h2 style={{ margin: "0 0 8px" }}>No Daily Newspaper Edition Yet</h2>
@@ -159,82 +260,36 @@ export default function NewspaperPage() {
             </p>
           </div>
         ) : (
-          <div className="newspaper-stage">
-            <article key={`${selectedEdition.id}-${pageIndex}`} className="newspaper-sheet">
-              <header className="newspaper-masthead">
-                <a href="/dashboard" className="newspaper-masthead-brand" aria-label="Back to Elinity Dashboard">
-                  {pageIndex === 0 ? (
-                    <img
-                      src="/logo.png"
-                      alt="Elinity"
-                      className="newspaper-masthead-logo"
-                    />
-                  ) : (
-                    <span className="special-e newspaper-e-logo" aria-label="Elinity">
-                      <span></span>
-                      <span></span>
-                      <span></span>
-                    </span>
-                  )}
-                </a>
-                <div className="newspaper-masthead-meta">
-                  {selectedEdition.title} &bull; {selectedEdition.edition_date} &bull; Page {pageIndex + 1} of {pages.length}
-                </div>
-              </header>
-
-              {pageIndex === 0 && selectedEdition.editor_note && (
-                <div className="newspaper-editor-note">
-                  <strong style={{ color: "#ef4444" }}>Editor&apos;s Note:</strong>{" "}
-                  {selectedEdition.editor_note}
-                </div>
-              )}
-
-              {hero && (
-                <section className={`newspaper-hero${showHeroPhoto ? " with-photo" : ""}`}>
-                  {showHeroPhoto && (
-                    <img
-                      src={hero.image_url}
-                      alt={hero.title || "Lead story"}
-                      className="newspaper-hero-photo"
-                      onError={() => setBrokenHeroImg(true)}
-                    />
-                  )}
-                  <div>
-                    <h2>{hero.title}</h2>
-                    <p className="newspaper-story-body">{hero.summary}</p>
-                    {hero.link && (
-                      <a
-                        href={hero.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="newspaper-read-link"
-                      >
-                        Source <ExternalLink size={12} />
-                      </a>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              <section className="newspaper-columns">
-                {(currentPage.stories || []).map((st, sIdx) => (
-                  <div key={`${st.title}-${sIdx}`} className="newspaper-col-card">
-                    <h3>{st.title}</h3>
-                    <p className="newspaper-story-body">{st.summary}</p>
-                    {st.link && (
-                      <a
-                        href={st.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="newspaper-read-link"
-                      >
-                        Source <ExternalLink size={11} />
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </section>
-            </article>
+          <div className="newspaper-stage newspaper-single-stage">
+            <HTMLFlipBook
+              key={`${selectedEdition.id}-${isMobile ? "m" : "d"}`}
+              ref={bookRef}
+              width={isMobile ? 340 : 1120}
+              height={isMobile ? 720 : 860}
+              size="stretch"
+              minWidth={isMobile ? 280 : 760}
+              maxWidth={isMobile ? 740 : 1180}
+              minHeight={isMobile ? 480 : 580}
+              maxHeight={isMobile ? 920 : 1040}
+              showCover={false}
+              drawShadow={true}
+              maxShadowOpacity={0.5}
+              flippingTime={650}
+              useMouseEvents={true}
+              mobileScrollSupport={true}
+              usePortrait={true}
+              onFlip={(e) => setPageIndex(Number(e?.data ?? 0))}
+            >
+              {pages.map((pg, idx) => (
+                <NewspaperSheet
+                  key={`${selectedEdition.id}-pg-${idx}`}
+                  page={pg}
+                  pageIdx={idx}
+                  totalPages={pages.length}
+                  selectedEdition={selectedEdition}
+                />
+              ))}
+            </HTMLFlipBook>
           </div>
         )}
       </div>

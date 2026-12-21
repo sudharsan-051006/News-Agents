@@ -10,7 +10,7 @@
 }
 
 .newspaper-shell {
-  max-width: 1120px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 24px 18px 0;
   display: flex;
@@ -92,45 +92,53 @@
   border-color: #ef4444;
 }
 
-/* 3D Page-Fold Stage */
 .newspaper-stage {
-  perspective: 1800px;
+  position: relative;
 }
 
-@keyframes newspaperFoldIn {
-  0% {
-    opacity: 0.35;
-    transform: rotateY(-18deg) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: rotateY(0deg) scale(1);
-  }
+@keyframes newspaperFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.newspaper-single-stage {
+  max-width: 1500px;
+  width: 100%;
+  margin: 0 auto;
+  background: #050505;
+}
+
+.newspaper-single-stage .stf__parent,
+.newspaper-single-stage .stf__wrapper,
+.newspaper-single-stage .stf__block,
+.newspaper-single-stage .stf__item {
+  background: #0b0b0d !important;
 }
 
 .newspaper-sheet {
+  width: 100%;
+  height: 100%;
   background: #0b0b0d;
   border: 1px solid #27272a;
   border-top: 4px solid #dc2626;
   border-radius: 14px;
-  padding: 28px 30px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
-  transform-origin: left center;
-  animation: newspaperFoldIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  box-sizing: border-box;
+  overflow: hidden;
   position: relative;
 }
 
-.newspaper-sheet::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 34px;
-  height: 34px;
-  background: linear-gradient(225deg, #18181b 45%, #dc2626 50%, transparent 52%);
-  border-top-right-radius: 10px;
-  pointer-events: none;
-  opacity: 0.7;
+.newspaper-sheet-scroll {
+  height: 100%;
+  padding: 26px 28px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  box-sizing: border-box;
+}
+
+.newspaper-sheet-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .newspaper-masthead {
@@ -268,11 +276,33 @@
 }
 
 @media (max-width: 768px) {
-  .newspaper-sheet {
-    padding: 18px 16px;
+  .newspaper-shell {
+    padding: 14px 10px 0;
+    gap: 12px;
+  }
+  .newspaper-controls-bar {
+    gap: 8px;
+  }
+  .newspaper-tab-btn,
+  .newspaper-action-btn {
+    padding: 6px 11px;
+    font-size: 11px;
+  }
+  .newspaper-sheet-scroll {
+    padding: 16px 14px;
+  }
+  .newspaper-masthead {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .newspaper-masthead-logo {
+    height: 30px;
   }
   .newspaper-hero.with-photo {
     grid-template-columns: 1fr;
+  }
+  .newspaper-hero-photo {
+    max-height: 200px;
   }
   .newspaper-col-card {
     border-right: none;
