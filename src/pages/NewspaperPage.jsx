@@ -179,25 +179,7 @@ export default function NewspaperPage() {
     <div className="newspaper-page">
       <div className="newspaper-shell">
         <div className="newspaper-controls-bar">
-          <div className="newspaper-page-tabs" role="tablist" aria-label="Newspaper pages">
-            {[
-              { idx: 0, label: "Page 1 • Front Page" },
-              { idx: 1, label: "Page 2 • Your Interests" },
-              { idx: 2, label: "Page 3 • Radar & Bytes" },
-            ].map((t) => (
-              <button
-                key={t.idx}
-                type="button"
-                role="tab"
-                aria-selected={pageIndex === t.idx}
-                className={`newspaper-tab-btn${pageIndex === t.idx ? " active" : ""}`}
-                onClick={() => goToPage(t.idx)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
+          
           <div className="newspaper-actions">
             <button
               type="button"
