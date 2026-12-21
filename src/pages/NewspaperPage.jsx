@@ -44,7 +44,13 @@ const NewspaperSheet = memo(
               )}
             </a>
             <div className="newspaper-masthead-meta">
-              {selectedEdition.title} &bull; {selectedEdition.edition_date} &bull; Page {pageIdx + 1} of {totalPages}
+              {selectedEdition.title}
+              {selectedEdition.edition_date &&
+              !String(selectedEdition.title || "").includes(selectedEdition.edition_date) &&
+              !String(selectedEdition.title || "").includes(String(selectedEdition.edition_date).slice(0, 4))
+                ? ` • ${selectedEdition.edition_date}`
+                : ""}{" "}
+              &bull; Page {pageIdx + 1} of {totalPages}
             </div>
           </header>
 
