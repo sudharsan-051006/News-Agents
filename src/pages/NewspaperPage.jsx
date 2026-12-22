@@ -6,6 +6,8 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  Mail,
+  MailX,
   Newspaper,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
@@ -121,6 +123,8 @@ export default function NewspaperPage() {
   const [selectedEdition, setSelectedEdition] = useState(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [emailEnabled, setEmailEnabled] = useState(true);
+  const [savingEmailPref, setSavingEmailPref] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth <= 768 : false
   );
@@ -143,14 +147,26 @@ export default function NewspaperPage() {
       }
       setUserId(user.id);
 
-      const { data } = await supabase
-        .from("daily_newspapers")
-        .select("id, edition_date, title, editor_note, pages_json, drive_url, created_at")
-        .eq("user_id", user.id)
-        .order("edition_date", { ascending: false })
-        .limit(14);
+      const [{ data }, { data: prefRow }] = await Promise.all([
+        supabase
+          .from("daily_newspapers")
+          .select("id, edition_date, title, editor_note, pages_json, drive_url, created_at")
+          .eq("user_id", user.id)
+          .order("edition_date", { ascending: false })
+          .limit(14),
+        supabase
+          .from("user_interest_profiles")
+          .select("daily_newspaper_email_enabled")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+      ]);
 
       if (!mounted) return;
+      if (typeof prefRow?.daily_newspaper_email_enabled === "boolean") {
+        setEmailEnabled(prefRow.daily_newspaper_email_enabled);
+      } else {
+        setEmailEnabled(true);
+      }
       const list = Array.isArray(data) ? data : [];
       setEditions(list);
       const match = paramId ? list.find((e) => e.id === paramId) : list[0];
@@ -176,6 +192,34 @@ export default function NewspaperPage() {
   const handleFlip = useCallback((e) => {
     setPageIndex(Number(e?.data ?? 0));
   }, []);
+
+  const toggleEmailPref = useCallback(async () => {
+    if (!userId || savingEmailPref) return;
+    const nextVal = !emailEnabled;
+    setEmailEnabled(nextVal);
+    setSavingEmailPref(true);
+    try {
+      const { error } = await supabase
+        .from("user_interest_profiles")
+        .upsert(
+          {
+            user_id: userId,
+            daily_newspaper_email_enabled: nextVal,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" }
+        );
+      if (error) {
+        console.error("Failed to update daily email preference:", error);
+        setEmailEnabled(!nextVal);
+      }
+    } catch (err) {
+      console.error("Failed to update daily email preference:", err);
+      setEmailEnabled(!nextVal);
+    } finally {
+      setSavingEmailPref(false);
+    }
+  }, [userId, emailEnabled, savingEmailPref]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -209,6 +253,20 @@ export default function NewspaperPage() {
               onClick={() => goToPage(pageIndex + 1)}
             >
               Next Page <ChevronRight size={14} />
+            </button>
+            <button
+              type="button"
+              className={`newspaper-action-btn ${emailEnabled ? "email-on" : "email-off"}`}
+              disabled={!userId || savingEmailPref}
+              onClick={toggleEmailPref}
+              title={
+                emailEnabled
+                  ? "Daily 7:30 AM newspaper email is ON (click to pause)"
+                  : "Daily newspaper email is OFF (click to enable)"
+              }
+            >
+              {emailEnabled ? <Mail size={14} /> : <MailX size={14} />}
+              {emailEnabled ? "Daily Email: On" : "Daily Email: Off"}
             </button>
             {selectedEdition?.drive_url && (
               <a

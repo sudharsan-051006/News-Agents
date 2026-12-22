@@ -92,6 +92,18 @@
   border-color: #ef4444;
 }
 
+.newspaper-action-btn.email-on {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.14);
+  color: #dcfce7;
+}
+
+.newspaper-action-btn.email-off {
+  border-color: #3f3f46;
+  background: #121215;
+  color: #a1a1aa;
+}
+
 .newspaper-stage {
   position: relative;
 }
