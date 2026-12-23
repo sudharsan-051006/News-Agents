@@ -7,6 +7,14 @@ function localApiChatPlugin(env) {
     configureServer(server) {
       if (env.RAGAI_API_URL) process.env.RAGAI_API_URL = env.RAGAI_API_URL;
       if (env.RAGAI_API_KEY) process.env.RAGAI_API_KEY = env.RAGAI_API_KEY;
+      if (env.GROQ_API_KEY) process.env.GROQ_API_KEY = env.GROQ_API_KEY;
+      if (env.GROQ_MODEL) process.env.GROQ_MODEL = env.GROQ_MODEL;
+      if (env.SUPABASE_URL || env.VITE_SUPABASE_URL) {
+        process.env.SUPABASE_URL = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+      }
+      if (env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_ANON_KEY) {
+        process.env.SUPABASE_KEY = env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_ANON_KEY;
+      }
       if (env.GDRIVE_FOLDER_ID) process.env.GDRIVE_FOLDER_ID = env.GDRIVE_FOLDER_ID;
       if (env.GDRIVE_TOKEN_JSON) process.env.GDRIVE_TOKEN_JSON = env.GDRIVE_TOKEN_JSON;
       if (env.GOOGLE_API_KEY) process.env.GOOGLE_API_KEY = env.GOOGLE_API_KEY;
@@ -95,7 +103,10 @@ function localApiChatPlugin(env) {
         const wrappedRes = wrapRes(res);
 
         try {
-          const { default: handler } = await import("./api/chat.js");
+          const path = await import("node:path");
+          const { pathToFileURL } = await import("node:url");
+          const chatUrl = `${pathToFileURL(path.resolve(process.cwd(), "api/chat.js")).href}?t=${Date.now()}`;
+          const { default: handler } = await new Function("u", "return import(u)")(chatUrl);
           await handler(req, wrappedRes);
         } catch (err) {
           console.error("Local /api/chat error:", err);

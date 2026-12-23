@@ -97,6 +97,11 @@ export default function CategoriesPanel({ mode = "manage", onBack, onCategorySel
   }, [selectedCategory]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const onRssUpdated = () => { load(); };
+    window.addEventListener("elinity:rss-updated", onRssUpdated);
+    return () => window.removeEventListener("elinity:rss-updated", onRssUpdated);
+  }, [load]);
 
   const visiblePublicCategories = publicCategories.map(category => {
     const categorySources = (sources[category.id] || []).filter(source => {

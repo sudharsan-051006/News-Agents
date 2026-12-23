@@ -1,78 +1,96 @@
-// Vercel Serverless Function: Hybrid RAG + DuckDuckGo Web Search -> Hugging Face RAGAI Llama
+// Vercel Serverless Function: Elinity Website Assistant + Agentic RSS Source Discovery
+import { WEBSITE_KNOWLEDGE } from "./websiteKnowledge.js";
+import {
+  understand_user_intent,
+  runRssDiscoveryAgent,
+  runCategoryManagementAgent,
+} from "./rssDiscoveryAgent.js";
 
 const DEFAULT_RAGAI_URL = "https://sudharsan051006-movie-sentiment.hf.space";
 
-const PLATFORM_KNOWLEDGE = `Elinity Platform Overview (https://elinity.in):
-- Elinity is an autonomous AI newsroom and news aggregation platform that brings public RSS news feeds, trend velocity tracking, multi-source investigative dossiers, and automated 1080p news broadcasts into one place.
-- Guest access (no login required): Visitors can browse Elinity-created investigative Articles (/dashboard and /article/:id), How Trending Works (/how-trending-works), and Terms of Service & AI Disclaimer (/legal).
-- Signed-in features: Personalized Dashboard feed (Trending Stories, Stories for You, Your Stories from custom RSS sources), Broadcast player (Top 25 bulletins, Trending Top 10, 60-second spotlight shorts with likes, comments, shares, views, and saved videos), Public/Manage category and RSS controls, RSS Journals, Saved library, and the Your Interests keyword graph.
-- Transparency & Legal: Broadcasts, summaries, and investigative articles are generated with AI and may make mistakes; users should verify key claims with the linked primary sources. Contact: sudharsan051006@gmail.com.`;
+function getSupabaseRestConfig() {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+  return url && key ? { url, key } : null;
+}
 
-async function searchDuckDuckGo(query, maxResults = 4) {
-  const results = [];
-  const trimmed = String(query || "").trim();
-  if (!trimmed) return results;
+async function callLLM(baseUrl, authHeaders, messages, { temperature = 0.25, maxTokens = 520, timeoutMs = 45000 } = {}) {
+  const groqKey = (process.env.GROQ_API_KEY || "").trim();
+  if (groqKey) {
+    const groqCandidates = [];
+    for (const m of [
+      (process.env.GROQ_MODEL || "").trim(),
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b",
+      "qwen/qwen3.8-27b",
+    ]) {
+      if (m && !groqCandidates.includes(m)) groqCandidates.push(m);
+    }
 
-  try {
-    const htmlRes = await fetch(
-      `https://html.duckduckgo.com/html/?q=${encodeURIComponent(trimmed)}`,
-      {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        },
-        signal: AbortSignal.timeout(5000),
-      }
-    );
-
-    if (htmlRes.ok) {
-      const html = await htmlRes.text();
-      const blocks = html.split('class="result__body"').slice(1, maxResults + 2);
-      for (const block of blocks) {
-        const titleMatch = block.match(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
-        const snippetMatch = block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/i)
-          || block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i);
-        if (!titleMatch) continue;
-
-        let url = titleMatch[1].replace(/&amp;/g, "&");
-        const uddg = url.match(/[?&]uddg=([^&]+)/);
-        if (uddg) {
-          try {
-            url = decodeURIComponent(uddg[1]);
-          } catch {
-            // keep raw url
-          }
+    for (const groqModel of groqCandidates) {
+      try {
+        const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify({
+            model: groqModel,
+            messages,
+            temperature,
+            max_tokens: maxTokens,
+          }),
+          signal: AbortSignal.timeout(Math.min(timeoutMs, 20000)),
+        });
+        if (groqRes.ok) {
+          const groqData = await groqRes.json();
+          return {
+            content: groqData?.choices?.[0]?.message?.content?.trim() || "",
+            model: groqData?.model || groqModel,
+          };
         }
-        const stripTags = (s) =>
-          s
-            .replace(/<[^>]+>/g, " ")
-            .replace(/&quot;/g, '"')
-            .replace(/&#x27;/g, "'")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/\s+/g, " ")
-            .trim();
-
-        const title = stripTags(titleMatch[2]);
-        const snippet = snippetMatch ? stripTags(snippetMatch[1]) : "";
-        if (title && url.startsWith("http")) {
-          results.push({
-            title,
-            source: "Web Search",
-            url,
-            snippet,
-            origin: "web",
-          });
-        }
-        if (results.length >= maxResults) break;
+        console.warn(`Groq fallback (${groqModel} -> ${groqRes.status}):`, await groqRes.text().catch(() => ""));
+      } catch (groqErr) {
+        console.warn(`Groq fallback (${groqModel}):`, groqErr?.message || groqErr);
       }
     }
-  } catch (err) {
-    console.warn("DuckDuckGo HTML search failed:", err?.message || err);
   }
 
-  return results;
+  const llmRes = await fetch(`${baseUrl}/v1/chat/completions`, {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      frequency_penalty: 0.4,
+      presence_penalty: 0.2,
+    }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (!llmRes.ok) {
+    const errText = await llmRes.text().catch(() => "");
+    const err = new Error(
+      llmRes.status === 503
+        ? "Elinity AI model is warming up. Please retry in a few seconds."
+        : `LLM request failed (${llmRes.status}): ${errText.slice(0, 200)}`
+    );
+    err.status = llmRes.status;
+    throw err;
+  }
+
+  const llmData = await llmRes.json();
+  return {
+    content: llmData?.choices?.[0]?.message?.content?.trim() || "",
+    model: llmData?.model || "Llama-3.2-3B-Instruct",
+  };
 }
 
 export default async function handler(req, res) {
@@ -92,12 +110,9 @@ export default async function handler(req, res) {
       mode = "chat",
       text = "",
       messages = [],
-      contextItems = [],
-      userInterests = [],
-      userInterestCategories = [],
-      includeWebSearch = true,
-      pageContext = null,
-      isGreeting = false,
+      userId = null,
+      rssSession = null,
+      clientContext = {},
     } = req.body || {};
 
     const baseUrl = (process.env.RAGAI_API_URL || DEFAULT_RAGAI_URL).replace(/\/+$/, "");
@@ -125,7 +140,13 @@ export default async function handler(req, res) {
 
     const cleanMessages = Array.isArray(messages)
       ? messages
-          .filter((m) => m && typeof m.content === "string" && m.content.trim())
+          .filter(
+            (m) =>
+              m &&
+              typeof m.content === "string" &&
+              m.content.trim() &&
+              !/aborted due to timeout|could not reach elinity ai/i.test(m.content)
+          )
           .slice(-8)
       : [];
 
@@ -134,142 +155,86 @@ export default async function handler(req, res) {
     }
 
     const latestUserMsg = [...cleanMessages].reverse().find((m) => m.role === "user")?.content || "";
+    const boundCallLLM = (msgs, opts) => callLLM(baseUrl, authHeaders, msgs, opts);
 
-    // Build combined RAG sources: Page Context + Elinity DB Articles + Optional Web Search
-    const sources = [];
-    if (pageContext && pageContext.title) {
-      sources.push({
-        title: pageContext.title,
-        source: "Current Elinity Dossier",
-        url: pageContext.url || "",
-        snippet: String(pageContext.summary || "").slice(0, 700),
-        origin: "elinity",
-      });
-    }
-
-    for (const item of Array.isArray(contextItems) ? contextItems.slice(0, 10) : []) {
-      if (!item?.title) continue;
-      sources.push({
-        title: item.title,
-        source: item.source || "Elinity News",
-        url: item.url || "",
-        snippet: String(item.snippet || "").slice(0, 420),
-        origin: item.origin || "elinity",
-      });
-    }
-
-    const isPersonalizedAsk =
-      /\b(my interest|my interests|interest profile|topics i like|what i like|for me|recommend|recommended|personalized)\b/i.test(
-        latestUserMsg
-      ) ||
-      /^(what('?s| is)?\s+(the\s+)?)?(latest|today'?s|top|breaking|current|give me|show me|any)?\s*(news|headlines|stories|updates?)[\s?.!]*$/i.test(
-        latestUserMsg.trim()
-      );
-
-    if (!isGreeting && (includeWebSearch || sources.length < 2)) {
-      const searchQuery =
-        isPersonalizedAsk && Array.isArray(userInterests) && userInterests.length > 0
-          ? `${userInterests.slice(0, 3).join(" ")} latest news`
-          : latestUserMsg;
-      const webHits = await searchDuckDuckGo(searchQuery, 3);
-      for (const hit of webHits) {
-        if (!sources.some((s) => s.url && s.url === hit.url)) {
-          sources.push(hit);
-        }
-      }
-    }
-
-    const contextBlock = sources.length
-      ? sources
-          .map(
-            (s, i) =>
-              `[${i + 1}] (${s.origin === "web" ? "Web Search" : "Elinity Article"} • ${s.source}) ${s.title}\n${s.snippet.slice(0, 220)}${s.url ? `\nLink: ${s.url}` : ""}`
-          )
-          .join("\n\n")
-      : "";
-
-    const isPlatformQuestion = /\b(elinity|platform|website|site|broadcast|dashboard|trending|articles|login|account|legal|terms|privacy|how does|what is this)\b/i.test(
-      latestUserMsg
+    // 1. Semantic LLM Intent Detection
+    const intent = await understand_user_intent(
+      boundCallLLM,
+      latestUserMsg,
+      cleanMessages,
+      rssSession,
+      clientContext?.existingCategories || []
     );
 
-    const catList = Array.isArray(userInterestCategories) ? userInterestCategories.filter(Boolean) : [];
-    const topicList = Array.isArray(userInterests) ? userInterests.filter(Boolean).slice(0, 8) : [];
-    const interestsLine =
-      catList.length > 0 || topicList.length > 0
-        ? `The reader follows these categories (${catList.join(", ") || "General"}) and keywords (${topicList.join(", ") || "none yet"}). Address them as "you" ("You follow...", "Based on your interests..."), NEVER say "I am interested in...". Do not use ** markdown asterisks. Summarize the matching stories from Context Sources below that relate to their interests.`
-        : isPersonalizedAsk
-        ? "The reader has no saved interest keywords yet. Answer in plain text (no ** markdown asterisks), summarize the top stories from Context Sources below, and briefly mention they can read or save stories on Elinity to build their interest profile."
-        : "";
-
-    const systemPrompt = isGreeting
-      ? [
-          isPlatformQuestion
-            ? `You are Elinity AI, a friendly assistant for Elinity. Answer concisely using this platform info:\n${PLATFORM_KNOWLEDGE}`
-            : "You are Elinity AI, a friendly, helpful assistant for the Elinity news platform. Chat naturally and concisely with the user.",
-          interestsLine,
-        ]
-          .filter(Boolean)
-          .join("\n")
-      : [
-          "You are Elinity AI, a concise, accurate news research assistant.",
-          "Answer using the numbered Context Sources below (Elinity articles and web search results).",
-          "Cite sources inline using [1], [2], etc. when stating facts.",
-          "If the sources do not contain enough information, say so honestly instead of guessing.",
-          interestsLine,
-          isPlatformQuestion ? `\nPlatform Info:\n${PLATFORM_KNOWLEDGE}` : "",
-          "",
-          "Context Sources:",
-          contextBlock || "No matching articles or web results were found.",
-        ]
-          .filter(Boolean)
-          .join("\n");
-
-    const llmRes = await fetch(`${baseUrl}/v1/chat/completions`, {
-      method: "POST",
-      headers: authHeaders,
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...cleanMessages.map((m) => ({
-            role: m.role === "assistant" ? "assistant" : "user",
-            content: m.content.trim(),
-          })),
-        ],
-        temperature: 0.3,
-        max_tokens: 280,
-        frequency_penalty: 0.6,
-        presence_penalty: 0.3,
-      }),
-      signal: AbortSignal.timeout(90000),
-    });
-
-    if (!llmRes.ok) {
-      const errText = await llmRes.text().catch(() => "");
-      return res.status(502).json({
-        error:
-          llmRes.status === 503
-            ? "Elinity AI model is warming up on Hugging Face. Please retry in a few seconds."
-            : `LLM request failed (${llmRes.status}): ${errText.slice(0, 200)}`,
-        sources,
+    // 2. Category Merge / Split / Deduplication path
+    if (intent.mode === "manage_categories") {
+      const catResult = await runCategoryManagementAgent({
+        callLLM: boundCallLLM,
+        userId,
+        message: latestUserMsg,
+        intent,
+        clientContext,
+      });
+      return res.status(200).json({
+        reply: catResult.reply,
+        recommendations: [],
+        proposedCategory: "",
+        rssSession,
+        clientActions: catResult.clientActions || [],
+        agentSteps: catResult.agentSteps || [],
+        sources: [],
       });
     }
 
-    const llmData = await llmRes.json();
-    const reply =
-      llmData?.choices?.[0]?.message?.content?.trim() ||
-      "I could not generate a response right now. Please try again.";
+    // 3. Agentic RSS Source Discovery / Follow-up Feedback path
+    if (intent.mode === "rss_discover" || intent.mode === "rss_feedback") {
+      const supabaseCfg = getSupabaseRestConfig();
+      const result = await runRssDiscoveryAgent({
+        callLLM: boundCallLLM,
+        supabaseCfg,
+        userId,
+        message: latestUserMsg,
+        history: cleanMessages,
+        priorSession: rssSession,
+        intent,
+        clientContext,
+      });
+      return res.status(200).json({
+        reply: result.reply,
+        recommendations: result.recommendations || [],
+        proposedCategory: result.proposedCategory || "",
+        rssSession: result.rssSession || null,
+        clientActions: result.clientActions || [],
+        agentSteps: result.agentSteps || [],
+        sources: [],
+      });
+    }
+
+    // 3. Website Assistant Q&A path
+    const out = await boundCallLLM([
+      { role: "system", content: WEBSITE_KNOWLEDGE },
+      ...cleanMessages.map((m) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content.trim(),
+      })),
+    ]);
 
     return res.status(200).json({
-      reply,
-      sources,
-      model: llmData?.model || "Llama-3.2-3B-Instruct",
+      reply: out.content || "Ask me anything about Elinity's pages, features, or discover new RSS sources!",
+      recommendations: [],
+      proposedCategory: "",
+      rssSession,
+      clientActions: [],
+      agentSteps: [],
+      sources: [],
+      model: out.model,
     });
   } catch (err) {
-    console.error("Chat API error:", err);
-    return res.status(500).json({
-      error: err?.name === "TimeoutError"
-        ? "The AI model took too long to respond (cold start). Please try again."
-        : "Failed to process chat request.",
+    console.error("Elinity AI chat error:", err);
+    return res.status(err?.status === 503 ? 502 : 500).json({
+      error: err?.message || "Internal server error in Elinity AI.",
+      sources: [],
+      recommendations: [],
     });
   }
 }

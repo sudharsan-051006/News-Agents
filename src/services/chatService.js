@@ -1,270 +1,477 @@
 import { supabase } from "../supabaseClient";
-import { neonSql } from "../neonClient";
-import {
-  loadUserInterestProfile,
-  getTopUserInterests,
-  getTopUserCategories,
-  rankStoriesForUser,
-} from "../lib/interestRecommender";
+import { loadUserInterestProfile, getTopUserInterests } from "../lib/interestRecommender";
 
-const CHITCHAT_RE = /^(hi|hello|hey|hii+|hola|yo|sup|good\s*(morning|afternoon|evening|night)|how are you|who are you|what is your name|what's your name|thanks|thank you|bye|goodbye|ok|okay|cool|nice|great|tell me a joke)[!.?\s]*$/i;
-const NEWS_INTENT_RE = /\b(news|article|articles|trending|headline|headlines|summary|summarize|dossier|report|breaking|latest|today|update|updates|geopolitics|politics|sports|tech|technology|finance|market|markets|movie|movies|india|world|war|election|ai|interest|interests|recommend|recommended|personalized|for me)\b/i;
-
-function shouldRetrieveArticles(query, pageContext) {
-  const q = String(query || "").trim();
-  if (!q || CHITCHAT_RE.test(q)) return false;
-  if (pageContext && /\b(this|article|dossier|report|summarize|explain)\b/i.test(q)) return true;
-  if (NEWS_INTENT_RE.test(q)) return true;
-  // Also trigger retrieval for longer specific questions (e.g. "tell me about X", "what happened in Y")
-  return q.split(/\s+/).length >= 4 && /\b(about|happened|happening|explain|what|who|why|where)\b/i.test(q);
-}
-
-const STOPWORDS = new Set([
-  "the", "and", "for", "with", "from", "about", "what", "when", "where",
-  "which", "who", "how", "why", "are", "was", "were", "have", "has", "had",
-  "this", "that", "these", "those", "latest", "news", "today", "tell", "give",
-  "summarize", "summary", "explain", "can", "you", "please", "top", "trending",
-  "topic", "topics", "like", "most", "write", "written", "interest", "interests",
-  "profile", "based", "personal", "personalized", "recommend", "recommended",
-  "show", "find", "here", "there", "some", "more", "very", "really", "well",
-]);
-
-function extractKeywords(query) {
-  return [...new Set(
-    String(query || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length >= 3 && !STOPWORDS.has(w))
-  )].slice(0, 5);
-}
-
-async function getQueryEmbedding(query) {
+async function updateInterestWeightsForSource(userId, topics = [], delta = 3) {
+  if (!userId || !Array.isArray(topics) || topics.length === 0) return;
   try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "embed", text: query }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return Array.isArray(data?.embedding) ? data.embedding : null;
+    const { data: row } = await supabase
+      .from("user_interest_profiles")
+      .select("long_term_weights, keyword_flags")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const weights = { ...(row?.long_term_weights || {}) };
+    const flags = { ...(row?.keyword_flags || {}) };
+
+    for (const rawTopic of topics.slice(0, 5)) {
+      const kw = String(rawTopic || "").trim().toLowerCase();
+      if (kw.length < 2) continue;
+      flags[kw] = 1;
+      weights[kw] = Number(weights[kw] || 0) + delta;
+    }
+
+    await supabase
+      .from("user_interest_profiles")
+      .upsert(
+        {
+          user_id: userId,
+          long_term_weights: weights,
+          keyword_flags: flags,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" }
+      );
   } catch {
-    return null;
+    // non-fatal
   }
 }
 
-async function fetchVectorContext(query) {
-  const embedding = await getQueryEmbedding(query);
-  if (!embedding || embedding.length === 0) return [];
+export async function approveRssSources({ userId, categoryName, sources }) {
+  if (!userId) throw new Error("Please sign in to add RSS sources to your custom categories.");
+  if (!Array.isArray(sources) || sources.length === 0) return { added: 0 };
 
-  const vecLiteral = `[${embedding.map((v) => Number(v).toFixed(6)).join(",")}]`;
-  const results = [];
-  const seen = new Set();
+  const cleanCat = String(categoryName || "Custom News").trim() || "Custom News";
 
-  const [neonVecRes, supaVecRes] = await Promise.allSettled([
-    neonSql
-      ? neonSql`
-          SELECT snapshot_id, topic_name, pillar, chunk_text,
-                 1 - (embedding <=> ${vecLiteral}::vector) AS similarity
-          FROM public.topic_snapshot_chunks
-          ORDER BY embedding <=> ${vecLiteral}::vector
-          LIMIT 5
-        `
-      : Promise.resolve([]),
-    supabase.rpc("match_news_archive", {
-      query_embedding: vecLiteral,
-      match_count: 5,
-    }),
-  ]);
+  // 1. Find or create private category for user
+  let categoryId = null;
+  const { data: existingCats } = await supabase
+    .from("categories")
+    .select("id, name")
+    .eq("owner_id", userId)
+    .eq("visibility", "private")
+    .ilike("name", cleanCat)
+    .limit(1);
 
-  if (neonVecRes.status === "fulfilled" && Array.isArray(neonVecRes.value)) {
-    for (const r of neonVecRes.value) {
-      const key = `/article/${r.snapshot_id}#${r.chunk_text?.slice(0, 30)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      results.push({
-        title: r.topic_name,
-        source: `Trending Archive • ${r.pillar || "General"}`,
-        url: `/article/${r.snapshot_id}`,
-        snippet: String(r.chunk_text || "").replace(/[#*]/g, "").slice(0, 380),
-        origin: "elinity",
-      });
+  if (existingCats && existingCats[0]?.id) {
+    categoryId = existingCats[0].id;
+  } else {
+    const { data: newCat, error: catErr } = await supabase
+      .from("categories")
+      .insert({
+        owner_id: userId,
+        name: cleanCat,
+        description: `Custom category created by Elinity AI for ${cleanCat}`,
+        visibility: "private",
+      })
+      .select("id")
+      .single();
+    if (catErr) throw catErr;
+    categoryId = newCat.id;
+  }
+
+  let added = 0;
+  for (const src of sources) {
+    const rssUrl = String(src.rss_url || "").trim();
+    if (!rssUrl) continue;
+
+    // 2. Find or insert rss row
+    let rssId = null;
+    const { data: existingRss, error: rssLookupErr } = await supabase
+      .from("rss")
+      .select("id")
+      .eq("rss_url", rssUrl)
+      .maybeSingle();
+    if (rssLookupErr) {
+      console.error("RSS lookup failed:", rssLookupErr);
+      continue;
     }
-  }
 
-  if (
-    supaVecRes.status === "fulfilled" &&
-    !supaVecRes.value?.error &&
-    Array.isArray(supaVecRes.value?.data)
-  ) {
-    for (const r of supaVecRes.value.data) {
-      const key = r.link || r.title;
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      results.push({
-        title: r.title,
-        source: `${r.category || "Archive"}${r.source ? ` • ${r.source}` : ""}`,
-        url: r.link || "",
-        snippet: String(r.summary || "").slice(0, 340),
-        origin: "elinity",
-      });
-    }
-  }
-
-  return results;
-}
-
-async function fetchElinityContext(query, interestProfile = null, userInterests = []) {
-  const rawKeywords = extractKeywords(query);
-  const keywords = rawKeywords.length > 0 ? rawKeywords : userInterests.slice(0, 5);
-  const vectorQuery = rawKeywords.length > 0 || userInterests.length === 0
-    ? query
-    : userInterests.slice(0, 5).join(" ");
-
-  // Prefer persistent pgvector semantic search over past news & dossiers
-  const vectorHits = await fetchVectorContext(vectorQuery);
-  if (vectorHits.length >= 2) {
-    return vectorHits.slice(0, 8);
-  }
-
-  const neonItems = [];
-  const supabaseItems = [];
-  const seenKeys = new Set();
-
-  // 1. Fetch Neon DB Trending & Investigative Articles (`topic_snapshots`)
-  if (neonSql) {
-    try {
-      const rows = await neonSql`
-        SELECT id, topic_name, pillar, velocity_score, why_trending, summary, created_at
-        FROM topic_snapshots
-        ORDER BY created_at DESC, velocity_score DESC
-        LIMIT 40
-      `;
-      const scored = (rows || []).map((r) => {
-        const hay = `${r.topic_name || ""} ${r.pillar || ""} ${r.why_trending || ""} ${r.summary || ""}`.toLowerCase();
-        const hits = keywords.reduce((acc, kw) => acc + (hay.includes(kw) ? 1 : 0), 0);
-        return { r, hits };
-      });
-      scored.sort((a, b) => b.hits - a.hits);
-
-      const picks = keywords.length > 0 && scored.some((s) => s.hits > 0)
-        ? scored.filter((s) => s.hits > 0).slice(0, 5)
-        : scored.slice(0, 5);
-
-      for (const { r } of picks) {
-        const key = `/article/${r.id}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        const velocityTag = r.velocity_score != null ? ` (${Number(r.velocity_score).toFixed(1)}x)` : "";
-        neonItems.push({
-          title: r.topic_name,
-          source: `Trending • ${r.pillar || "General"}${velocityTag}`,
-          url: key,
-          snippet: String(r.why_trending || r.summary || "").replace(/[#*]/g, "").slice(0, 400),
-          origin: "elinity",
-        });
+    if (existingRss?.id) {
+      rssId = existingRss.id;
+    } else {
+      const { data: newRss, error: rssErr } = await supabase
+        .from("rss")
+        .insert({
+          name: String(src.source_name || "Custom Source").slice(0, 80),
+          rss_url: rssUrl,
+          category: cleanCat,
+          category_id: categoryId,
+        })
+        .select("id")
+        .single();
+      if (rssErr) {
+        console.error("RSS insert failed:", rssErr);
+        throw new Error(rssErr.message || `Could not insert RSS feed ${rssUrl}`);
       }
-    } catch (err) {
-      console.warn("Neon topic_snapshots retrieval warning:", err);
+      rssId = newRss.id;
     }
+
+    // 3. Link in category_sources & user_sources (matching CategoriesPanel.jsx exact insert pattern)
+    const { data: existingLink } = await supabase
+      .from("category_sources")
+      .select("category_id")
+      .eq("category_id", categoryId)
+      .eq("rss_id", rssId)
+      .maybeSingle();
+
+    if (!existingLink) {
+      const { error: linkErr } = await supabase
+        .from("category_sources")
+        .insert({ category_id: categoryId, rss_id: rssId });
+      if (linkErr) {
+        console.error("category_sources insert failed:", linkErr);
+        throw new Error(linkErr.message || "Could not link RSS feed to category");
+      }
+    }
+
+    const { data: existingUserSrc } = await supabase
+      .from("user_sources")
+      .select("rss_id")
+      .eq("user_id", userId)
+      .eq("rss_id", rssId)
+      .maybeSingle();
+
+    if (!existingUserSrc) {
+      const { error: userSrcErr } = await supabase
+        .from("user_sources")
+        .insert({ user_id: userId, rss_id: rssId });
+      if (userSrcErr) console.warn("user_sources insert warning:", userSrcErr);
+    }
+
+    const { data: existingUserCatSrc } = await supabase
+      .from("user_category_sources")
+      .select("rss_id")
+      .eq("user_id", userId)
+      .eq("category_id", categoryId)
+      .eq("rss_id", rssId)
+      .maybeSingle();
+
+    if (!existingUserCatSrc) {
+      const { error: userCatSrcErr } = await supabase
+        .from("user_category_sources")
+        .insert({ user_id: userId, category_id: categoryId, rss_id: rssId });
+      if (userCatSrcErr) console.warn("user_category_sources insert warning:", userCatSrcErr);
+    }
+
+    // 4. Record feedback & update interest graph (non-blocking if optional table absent)
+    try {
+      await supabase.from("user_rss_feedback").upsert(
+        {
+          user_id: userId,
+          rss_url: rssUrl,
+          source_name: src.source_name || "",
+          feedback: "approved",
+          reason: `Added to ${cleanCat}`,
+        },
+        { onConflict: "user_id,rss_url" }
+      );
+    } catch {
+      // optional table
+    }
+
+    await updateInterestWeightsForSource(userId, src.topics || [cleanCat], 4);
+    added++;
   }
 
-  // 2. Fetch Supabase Public News Cache (`news_cache`)
-  try {
-    const { data, error } = await supabase
-      .from("news_cache")
-      .select("id, category, ai_headline, ai_summary, original_title, link, source, published_at")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(60);
-
-    if (error) throw error;
-
-    const scored = (data || []).map((r) => {
-      const title = r.ai_headline || r.original_title || "";
-      const hay = `${title} ${r.ai_summary || ""} ${r.category || ""} ${r.source || ""}`.toLowerCase();
-      const hits = rawKeywords.reduce((acc, kw) => acc + (hay.includes(kw) ? 1 : 0), 0);
-      return {
-        r,
-        title,
-        hits,
-        category: r.category,
-        source: r.source,
-        summary: r.ai_summary,
-        publishedAt: r.published_at,
-      };
-    });
-
-    const personalized = interestProfile ? rankStoriesForUser(scored, interestProfile) : scored;
-    personalized.sort((a, b) => {
-      if (rawKeywords.length > 0 && b.hits !== a.hits) return b.hits - a.hits;
-      return (b._personalScore || 0) - (a._personalScore || 0);
-    });
-
-    const picks = rawKeywords.length > 0 && personalized.some((s) => s.hits > 0)
-      ? personalized.filter((s) => s.hits > 0).slice(0, 5)
-      : personalized.slice(0, 5);
-
-    for (const { r, title } of picks) {
-      if (!title) continue;
-      const key = r.link || title;
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      supabaseItems.push({
-        title,
-        source: `${r.category || "News"}${r.source ? ` • ${r.source}` : ""}`,
-        url: r.link || "",
-        snippet: String(r.ai_summary || "").slice(0, 350),
-        origin: "elinity",
-      });
-    }
-  } catch (err) {
-    console.warn("Supabase news_cache retrieval warning:", err);
+  if (added > 0 && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("elinity:rss-updated", { detail: { categoryName: cleanCat, added } }));
   }
 
-  return [...neonItems, ...supabaseItems].slice(0, 8);
+  return { added, categoryName: cleanCat };
 }
 
-export async function askElinityChatbot({
-  messages,
-  includeWebSearch = true,
-  pageContext = null,
-  userId = null,
-}) {
-  const latestUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content || "";
-  const needsArticles = shouldRetrieveArticles(latestUserMsg, pageContext);
+export async function rejectRssSources({ userId, sources, reason = "" }) {
+  if (!userId || !Array.isArray(sources) || sources.length === 0) return;
+  for (const src of sources) {
+    const rssUrl = String(src.rss_url || "").trim();
+    if (!rssUrl) continue;
+    try {
+      await supabase.from("user_rss_feedback").upsert(
+        {
+          user_id: userId,
+          rss_url: rssUrl,
+          source_name: src.source_name || "",
+          feedback: "rejected",
+          reason: reason || "User rejected recommendation",
+        },
+        { onConflict: "user_id,rss_url" }
+      );
+    } catch {
+      // optional table
+    }
+    await updateInterestWeightsForSource(userId, src.topics || [], -3);
+  }
+}
 
-  let interestProfile = null;
-  let userInterests = [];
-  let userInterestCategories = [];
-  if (userId) {
-    interestProfile = await loadUserInterestProfile(userId);
-    userInterests = interestProfile ? getTopUserInterests(interestProfile, 8) : [];
-    userInterestCategories = interestProfile ? getTopUserCategories(interestProfile, 4) : [];
+export async function mergeCategories({ userId, sourceCategoryIds, targetCategoryName }) {
+  if (!userId || !Array.isArray(sourceCategoryIds) || sourceCategoryIds.length < 2) return;
+  const cleanTarget = String(targetCategoryName || "Merged Category").trim() || "Merged Category";
+
+  const { data: existingTarget } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("owner_id", userId)
+    .eq("visibility", "private")
+    .ilike("name", cleanTarget)
+    .maybeSingle();
+
+  let targetId = existingTarget?.id || null;
+  if (!targetId) {
+    const { data: created, error: createErr } = await supabase
+      .from("categories")
+      .insert({
+        owner_id: userId,
+        name: cleanTarget,
+        description: `Merged category created by Elinity AI`,
+        visibility: "private",
+      })
+      .select("id")
+      .single();
+    if (createErr) throw createErr;
+    targetId = created.id;
   }
 
-  const contextItems = needsArticles
-    ? await fetchElinityContext(latestUserMsg, interestProfile, userInterests)
-    : [];
+  const { data: links } = await supabase
+    .from("category_sources")
+    .select("category_id, rss_id")
+    .in("category_id", sourceCategoryIds);
+
+  const uniqueRssIds = [...new Set((links || []).map((l) => l.rss_id).filter(Boolean))];
+  for (const rssId of uniqueRssIds) {
+    const { data: exists } = await supabase
+      .from("category_sources")
+      .select("rss_id")
+      .eq("category_id", targetId)
+      .eq("rss_id", rssId)
+      .maybeSingle();
+    if (!exists) {
+      await supabase.from("category_sources").insert({ category_id: targetId, rss_id: rssId });
+    }
+    const { data: uExists } = await supabase
+      .from("user_category_sources")
+      .select("rss_id")
+      .eq("user_id", userId)
+      .eq("category_id", targetId)
+      .eq("rss_id", rssId)
+      .maybeSingle();
+    if (!uExists) {
+      await supabase
+        .from("user_category_sources")
+        .insert({ user_id: userId, category_id: targetId, rss_id: rssId });
+    }
+    await supabase.from("rss").update({ category: cleanTarget, category_id: targetId }).eq("id", rssId);
+  }
+
+  for (const srcId of sourceCategoryIds) {
+    if (srcId === targetId) continue;
+    await supabase.from("user_category_sources").delete().eq("user_id", userId).eq("category_id", srcId);
+    await supabase.from("category_sources").delete().eq("category_id", srcId);
+    await supabase.from("categories").delete().eq("id", srcId).eq("owner_id", userId);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("elinity:rss-updated", { detail: { merged: cleanTarget } }));
+  }
+}
+
+export async function splitCategory({ userId, sourceCategoryId, assignments }) {
+  if (!userId || !sourceCategoryId || !Array.isArray(assignments) || assignments.length === 0) return;
+  const targetIdsByName = new Map();
+
+  for (const item of assignments) {
+    const name = String(item.targetCategoryName || "").trim();
+    if (!name || !item.rssId) continue;
+    let targetId = targetIdsByName.get(name.toLowerCase());
+    if (!targetId) {
+      const { data: existing } = await supabase
+        .from("categories")
+        .select("id")
+        .eq("owner_id", userId)
+        .eq("visibility", "private")
+        .ilike("name", name)
+        .maybeSingle();
+      if (existing?.id) {
+        targetId = existing.id;
+      } else {
+        const { data: created, error: cErr } = await supabase
+          .from("categories")
+          .insert({
+            owner_id: userId,
+            name,
+            description: `Split category created by Elinity AI`,
+            visibility: "private",
+          })
+          .select("id")
+          .single();
+        if (cErr) throw cErr;
+        targetId = created.id;
+      }
+      targetIdsByName.set(name.toLowerCase(), targetId);
+    }
+
+    const { data: exists } = await supabase
+      .from("category_sources")
+      .select("rss_id")
+      .eq("category_id", targetId)
+      .eq("rss_id", item.rssId)
+      .maybeSingle();
+    if (!exists) {
+      await supabase.from("category_sources").insert({ category_id: targetId, rss_id: item.rssId });
+    }
+    const { data: uExists } = await supabase
+      .from("user_category_sources")
+      .select("rss_id")
+      .eq("user_id", userId)
+      .eq("category_id", targetId)
+      .eq("rss_id", item.rssId)
+      .maybeSingle();
+    if (!uExists) {
+      await supabase
+        .from("user_category_sources")
+        .insert({ user_id: userId, category_id: targetId, rss_id: item.rssId });
+    }
+    await supabase.from("rss").update({ category: name, category_id: targetId }).eq("id", item.rssId);
+  }
+
+  // Clean up source category if all feeds were moved into new target categories
+  if (![...targetIdsByName.values()].includes(sourceCategoryId)) {
+    await supabase.from("user_category_sources").delete().eq("user_id", userId).eq("category_id", sourceCategoryId);
+    await supabase.from("category_sources").delete().eq("category_id", sourceCategoryId);
+    await supabase.from("categories").delete().eq("id", sourceCategoryId).eq("owner_id", userId);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("elinity:rss-updated", { detail: { split: true } }));
+  }
+}
+
+export async function deduplicateCategories({ userId }) {
+  if (!userId) return;
+  const { data: cats } = await supabase
+    .from("categories")
+    .select("id, name, created_at")
+    .eq("owner_id", userId)
+    .eq("visibility", "private")
+    .order("created_at", { ascending: true });
+
+  const norm = (s) => String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const byNorm = new Map();
+  for (const c of cats || []) {
+    const key = norm(c.name);
+    if (!key) continue;
+    const list = byNorm.get(key) || [];
+    list.push(c);
+    byNorm.set(key, list);
+  }
+
+  for (const group of byNorm.values()) {
+    if (group.length > 1) {
+      await mergeCategories({
+        userId,
+        sourceCategoryIds: group.map((g) => g.id),
+        targetCategoryName: group[0].name,
+      });
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("elinity:rss-updated", { detail: { deduplicated: true } }));
+  }
+}
+
+export async function askElinityChatbot({ messages, userId = null, rssSession = null }) {
+  let clientContext = {};
+  if (userId) {
+    try {
+      const prof = await loadUserInterestProfile(userId);
+      const pos = prof ? getTopUserInterests(prof, 10) : [];
+      const [srcRes, catRes] = await Promise.allSettled([
+        supabase.from("user_sources").select("rss(rss_url)").eq("user_id", userId),
+        supabase
+          .from("categories")
+          .select("id, name")
+          .eq("owner_id", userId)
+          .eq("visibility", "private"),
+      ]);
+      const rawCats = catRes.status === "fulfilled" ? catRes.value?.data || [] : [];
+      let privateCategories = rawCats.map((c) => ({ id: c.id, name: c.name, feeds: [] }));
+      if (rawCats.length > 0) {
+        const { data: catLinks } = await supabase
+          .from("category_sources")
+          .select("category_id, rss(id, name, rss_url)")
+          .in(
+            "category_id",
+            rawCats.map((c) => c.id)
+          );
+        const byCat = new Map();
+        for (const l of catLinks || []) {
+          if (!l?.rss) continue;
+          const arr = byCat.get(l.category_id) || [];
+          arr.push(l.rss);
+          byCat.set(l.category_id, arr);
+        }
+        privateCategories = rawCats.map((c) => ({
+          id: c.id,
+          name: c.name,
+          feeds: byCat.get(c.id) || [],
+        }));
+      }
+      clientContext = {
+        userInterests: pos,
+        subscribedUrls:
+          srcRes.status === "fulfilled"
+            ? (srcRes.value?.data || []).map((r) => r?.rss?.rss_url).filter(Boolean)
+            : [],
+        existingCategories: rawCats.map((c) => c.name).filter(Boolean),
+        privateCategories,
+      };
+    } catch {
+      // non-fatal
+    }
+  }
 
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messages,
-      contextItems,
-      userInterests,
-      userInterestCategories,
-      includeWebSearch: needsArticles ? includeWebSearch : false,
-      pageContext: needsArticles ? pageContext : null,
-      isGreeting: !needsArticles,
-    }),
+    body: JSON.stringify({ messages, userId, rssSession, clientContext }),
   });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Chat request failed (${res.status})`);
+  }
+
+  // Execute natural-language approvals/rejections returned by the orchestrator
+  if (Array.isArray(data.clientActions)) {
+    for (const act of data.clientActions) {
+      if (act?.type === "approve_rss_sources") {
+        await approveRssSources({
+          userId,
+          categoryName: act.categoryName,
+          sources: act.sources,
+        });
+      } else if (act?.type === "reject_rss_sources") {
+        await rejectRssSources({
+          userId,
+          sources: act.sources,
+          reason: act.reason,
+        });
+      } else if (act?.type === "merge_categories") {
+        await mergeCategories({
+          userId,
+          sourceCategoryIds: act.sourceCategoryIds,
+          targetCategoryName: act.targetCategoryName,
+        });
+      } else if (act?.type === "split_category") {
+        await splitCategory({
+          userId,
+          sourceCategoryId: act.sourceCategoryId,
+          assignments: act.assignments,
+        });
+      } else if (act?.type === "deduplicate_categories") {
+        await deduplicateCategories({ userId });
+      }
+    }
   }
 
   return data;

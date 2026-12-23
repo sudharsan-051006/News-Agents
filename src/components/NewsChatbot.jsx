@@ -1,29 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Check,
   ExternalLink,
-  Globe,
   Maximize2,
   Bot,
   Minimize2,
+  Rss,
   Send,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
-import { askElinityChatbot } from "../services/chatService";
+import {
+  askElinityChatbot,
+  approveRssSources,
+  rejectRssSources,
+} from "../services/chatService";
 import "./NewsChatbot.css";
 
 const createWelcomeMessage = () => [
   {
     role: "assistant",
     content:
-      "Ask me anything about Elinity, our articles, trending stories, or live web news.",
+      "Hi! I'm Elinity AI. Ask me anything about the Elinity website, or tell me what kind of news you want (e.g. 'Are there any news channels that cover viruses?') and I'll discover & verify RSS sources for you.",
     sources: [],
+    recommendations: [],
   },
 ];
 
 const getChatStorageKey = (userId) => `elinity_chat_${userId || "guest"}`;
+const getRssSessionKey = (userId) => `elinity_rss_session_${userId || "guest"}`;
 
 const loadUserChat = (userId) => {
   try {
@@ -42,10 +49,18 @@ const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
 export default function NewsChatbot({ userId = null, pageContext = null }) {
   const [open, setOpen] = useState(false);
-  const [includeWebSearch, setIncludeWebSearch] = useState(true);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState(() => loadUserChat(userId));
+  const [rssSession, setRssSession] = useState(() => {
+    try {
+      const raw = localStorage.getItem(getRssSessionKey(userId));
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [cardStatus, setCardStatus] = useState({});
   const [expanded, setExpanded] = useState(false);
   const [hasCustomHeight, setHasCustomHeight] = useState(
     () => Boolean(localStorage.getItem("elinity_chat_height"))
@@ -64,9 +79,23 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
   // Isolate chat history strictly per user (switch/reset when userId changes)
   useEffect(() => {
     setMessages(loadUserChat(userId));
+    try {
+      const raw = localStorage.getItem(getRssSessionKey(userId));
+      setRssSession(raw ? JSON.parse(raw) : null);
+    } catch {
+      setRssSession(null);
+    }
     setInput("");
     setLoading(false);
   }, [userId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(getRssSessionKey(userId), JSON.stringify(rssSession));
+    } catch {
+      // ignore
+    }
+  }, [rssSession, userId]);
 
   useEffect(() => {
     try {
@@ -177,16 +206,24 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
 
     try {
       const apiMessages = nextMessages
-        .filter((m) => m.role === "user" || m.role === "assistant")
+        .filter(
+          (m) =>
+            (m.role === "user" || m.role === "assistant") &&
+            !m.isError &&
+            !/aborted due to timeout|could not reach elinity ai/i.test(m.content || "")
+        )
         .slice(-8)
         .map(({ role, content }) => ({ role, content }));
 
       const data = await askElinityChatbot({
         messages: apiMessages,
-        includeWebSearch,
-        pageContext,
         userId,
+        rssSession,
       });
+
+      if (data.rssSession !== undefined) {
+        setRssSession(data.rssSession);
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -194,6 +231,9 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
           role: "assistant",
           content: data.reply,
           sources: Array.isArray(data.sources) ? data.sources : [],
+          recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
+          proposedCategory: data.proposedCategory || "",
+          agentSteps: Array.isArray(data.agentSteps) ? data.agentSteps : [],
         },
       ]);
     } catch (err) {
@@ -203,6 +243,7 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
           role: "assistant",
           content: err?.message || "Could not reach Elinity AI right now.",
           sources: [],
+          isError: true,
         },
       ]);
     } finally {
@@ -270,15 +311,6 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
         <div className="elinity-chat-controls">
           <button
             type="button"
-            className={`elinity-web-toggle${includeWebSearch ? " active" : ""}`}
-            onClick={() => setIncludeWebSearch((v) => !v)}
-            title="Toggle live DuckDuckGo web search"
-          >
-            <Globe size={12} />
-            <span>{includeWebSearch ? "Web On" : "Articles Only"}</span>
-          </button>
-          <button
-            type="button"
             className="elinity-chat-icon-btn"
             onClick={() => {
               setExpanded((prev) => !prev);
@@ -295,8 +327,11 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
             onClick={() => {
               const fresh = createWelcomeMessage();
               setMessages(fresh);
+              setRssSession(null);
+              setCardStatus({});
               try {
                 localStorage.removeItem(getChatStorageKey(userId));
+                localStorage.removeItem(getRssSessionKey(userId));
               } catch {
                 // ignore
               }
@@ -321,7 +356,90 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
       <div className="elinity-chat-messages" ref={scrollRef}>
         {messages.map((msg, idx) => (
           <div key={idx} className={`elinity-msg ${msg.role}`}>
+            {Array.isArray(msg.agentSteps) && msg.agentSteps.length > 0 && (
+              <div className="elinity-agent-trace">
+                <Sparkles size={11} />
+                <span>{msg.agentSteps.join(" • ")}</span>
+              </div>
+            )}
             <div>{msg.content}</div>
+            {Array.isArray(msg.recommendations) && msg.recommendations.length > 0 && (
+              <div className="elinity-rss-cards">
+                {msg.recommendations.map((rec, rIdx) => {
+                  const key = `${idx}-${rec.rss_url}`;
+                  const status = cardStatus[key];
+                  return (
+                    <div key={rec.rss_url} className="elinity-rss-card">
+                      <div className="elinity-rss-card-top">
+                        <strong>
+                          {rIdx + 1}. {rec.source_name}
+                        </strong>
+                        <span className="elinity-rss-badge">
+                          <Rss size={10} /> {rec.score}% match
+                        </span>
+                      </div>
+                      <div className="elinity-rss-meta">
+                        <a href={rec.website_url} target="_blank" rel="noopener noreferrer">
+                          {rec.website_url}
+                        </a>
+                        {" • "}
+                        {rec.verification_status}
+                      </div>
+                      <div className="elinity-rss-why">{rec.why_recommended}</div>
+                      {Array.isArray(rec.recent_articles) && rec.recent_articles.length > 0 && (
+                        <ul className="elinity-rss-samples">
+                          {rec.recent_articles.slice(0, 2).map((a, aIdx) => (
+                            <li key={aIdx}>{a.title}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="elinity-rss-actions">
+                        <button
+                          type="button"
+                          className="elinity-rss-btn approve"
+                          disabled={Boolean(status)}
+                          onClick={async () => {
+                            try {
+                              setCardStatus((s) => ({ ...s, [key]: "saving" }));
+                              await approveRssSources({
+                                userId,
+                                categoryName: msg.proposedCategory || "Custom News",
+                                sources: [rec],
+                              });
+                              setCardStatus((s) => ({ ...s, [key]: "added" }));
+                            } catch (e) {
+                              setCardStatus((s) => ({ ...s, [key]: "" }));
+                              setMessages((p) => [
+                                ...p,
+                                { role: "assistant", content: e?.message || "Could not add source.", isError: true },
+                              ]);
+                            }
+                          }}
+                        >
+                          <Check size={11} />{" "}
+                          {status === "added"
+                            ? `Added to ${msg.proposedCategory || "Custom"}`
+                            : status === "saving"
+                            ? "Adding..."
+                            : "Approve & Add"}
+                        </button>
+                        <button
+                          type="button"
+                          className="elinity-rss-btn reject"
+                          disabled={Boolean(status)}
+                          onClick={async () => {
+                            setCardStatus((s) => ({ ...s, [key]: "rejected" }));
+                            await rejectRssSources({ userId, sources: [rec] });
+                          }}
+                        >
+                          {status === "rejected" ? "Rejected" : "Reject"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {Array.isArray(msg.sources) && msg.sources.length > 0 && (
               <div className="elinity-msg-sources">
                 {msg.sources.slice(0, 5).map((src, sIdx) => {
@@ -360,7 +478,11 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
 
         {messages.length <= 1 && (
           <div className="elinity-chat-starters">
-            {["Summarize today's top news", "What is trending right now?", "Any breaking tech updates?"].map((prompt) => (
+            {[
+              "Are there any news channels that cover viruses?",
+              "Find sources that cover biological research",
+              "How does trending work on Elinity?",
+            ].map((prompt) => (
               <button
                 key={prompt}
                 type="button"
@@ -375,7 +497,7 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
 
         {loading && (
           <div className="elinity-msg assistant">
-            Thinking...
+            Investigating &amp; thinking...
           </div>
         )}
       </div>
