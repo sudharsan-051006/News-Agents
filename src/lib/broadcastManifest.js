@@ -64,9 +64,9 @@ export function normalizeManifestEditions(manifest) {
 
 /**
  * Fetch and merge broadcast manifests from:
- * 1) Live Google Drive API (`/api/drive-videos`) for newly generated videos
- * 2) Local `/broadcast/broadcast_manifest.json`
- * 3) Existing Supabase Storage `broadcast_manifest.json` for currently available videos
+ * 1) Live Google Drive API (`/api/drive-videos`)
+ * 2) Supabase Storage `broadcast_manifest.json` + direct `news_videos` bucket listing fallback
+ * 3) Local `/broadcast/broadcast_manifest.json` fallback
  */
 export async function fetchBroadcastManifest() {
   const ts = Date.now();
@@ -90,20 +90,45 @@ export async function fetchBroadcastManifest() {
     driveRes.status === "fulfilled" ? normalizeManifestEditions(driveRes.value) : [];
   const cdnEditions =
     cdnRes.status === "fulfilled" ? normalizeManifestEditions(cdnRes.value) : [];
-  // Only fall back to the static bundled manifest if the live Supabase CDN manifest failed
   const localEditions =
     cdnEditions.length === 0 && localRes.status === "fulfilled"
       ? normalizeManifestEditions(localRes.value)
       : [];
 
-  if (driveEditions.length === 0 && localEditions.length === 0 && cdnEditions.length === 0) {
-    throw new Error("Could not load broadcast videos from Drive or Supabase Storage");
+  let storageFallbackEditions = [];
+  if (driveEditions.length === 0 && cdnEditions.length === 0 && localEditions.length === 0) {
+    try {
+      const { data: storageItems } = await supabase.storage
+        .from("news_videos")
+        .list("", { limit: 50, sortBy: { column: "created_at", order: "desc" } });
+      const mp4s = (storageItems || []).filter((f) => f?.name && f.name.toLowerCase().endsWith(".mp4"));
+      storageFallbackEditions = normalizeManifestEditions({
+        editions: mp4s.map((f) => {
+          const name = f.name;
+          const lower = name.toLowerCase();
+          const categoryKey =
+            lower.startsWith("short_") || lower.startsWith("spotlight")
+              ? "shorts"
+              : lower.includes("trending")
+              ? "trending"
+              : "top25";
+          return {
+            id: f.updated_at || f.created_at || name,
+            filename: name,
+            title: name.replace(/\.mp4$/i, "").replace(/[_-]+/g, " "),
+            categoryKey,
+            created_at: f.created_at,
+            updated_at: f.updated_at,
+          };
+        }),
+      });
+    } catch {
+      // ignore
+    }
   }
 
-  // Merge: Drive videos take priority over CDN/fallback if the same filename exists,
-  // while keeping all currently available Supabase Storage videos.
   const mergedByName = new Map();
-  for (const ed of [...cdnEditions, ...localEditions, ...driveEditions]) {
+  for (const ed of [...cdnEditions, ...localEditions, ...storageFallbackEditions, ...driveEditions]) {
     const key = ed.video_name || ed.filename || ed.id;
     const existing = mergedByName.get(key);
     if (!existing || ed.storage === "google_drive" || ed.driveFileId) {
