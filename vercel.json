@@ -1,7 +1,44 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/llms-full.txt",
+      "destination": "/api/render?format=llms"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Applebot|Googlebot|bingbot|DuckDuckBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|curl|python-requests).*"
+        }
+      ],
+      "destination": "/api/render?path=/"
+    },
+    {
+      "source": "/dashboard",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Applebot|Googlebot|bingbot|DuckDuckBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|curl|python-requests).*"
+        }
+      ],
+      "destination": "/api/render?path=/dashboard"
+    },
+    {
+      "source": "/article/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Applebot|Googlebot|bingbot|DuckDuckBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|curl|python-requests).*"
+        }
+      ],
+      "destination": "/api/render?path=/article/:id"
+    },
+    {
+      "source": "/((?!api/|llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ]
