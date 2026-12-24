@@ -5,7 +5,7 @@
       "destination": "/api/render?format=llms"
     },
     {
-      "source": "/",
+      "source": "/articles",
       "has": [
         {
           "type": "header",
@@ -13,18 +13,7 @@
           "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Applebot|Googlebot|bingbot|DuckDuckBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|curl|python-requests).*"
         }
       ],
-      "destination": "/api/render?path=/"
-    },
-    {
-      "source": "/dashboard",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Applebot|Googlebot|bingbot|DuckDuckBot|facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|curl|python-requests).*"
-        }
-      ],
-      "destination": "/api/render?path=/dashboard"
+      "destination": "/api/render?path=/articles"
     },
     {
       "source": "/article/:id",

@@ -1,11 +1,8 @@
 # Elinity
 
-> Autonomous AI newsroom, personalized news reader, daily 3-page broadsheet, and automated broadcast platform.
+> Autonomous AI newsroom publishing original AI-written investigative dossiers (/article/:id) and trend velocity analyses.
 
-## Public Pages
-- [Home / Latest Articles](https://elinity.in/): Live aggregated and AI-summarized news articles across India Affairs, Geopolitics, Technology, Sports, Finance, and General news.
-- [How Trending Works](https://elinity.in/how-trending-works): Detailed explanation of Elinity's 5-stage Trend Radar pipeline (Ingestion, Clustering, Velocity V(t), CrewAI Editorial Gate, Neon Persistence).
+## AI-Written Investigative Articles
+- [Investigative Articles Index (Markdown)](https://elinity.in/llms-full.txt): Full text and links for all AI-written investigative dossiers (/article/:id).
+- [How Trending Works](https://elinity.in/how-trending-works): Detailed explanation of Elinity's 5-stage Trend Radar pipeline.
 - [Terms & AI Disclaimer](https://elinity.in/legal): Terms of Service, third-party attribution policy, and AI content disclaimer.
-
-## Full Live Article Index for AI Crawlers
-- [Full Live Articles & Summaries (Markdown)](https://elinity.in/llms-full.txt)
