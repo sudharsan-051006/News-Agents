@@ -18,6 +18,8 @@ async function fetchTrendingSnapshots(limit = 30) {
     const rows = await sql`
       SELECT id, topic_name, pillar, velocity_score, why_trending, summary, created_at
       FROM public.topic_snapshots
+      WHERE summary ILIKE '%Investigative Dossier%'
+         OR summary ILIKE '%Chronological Timeline%'
       ORDER BY created_at DESC
       LIMIT ${limit}
     `;
