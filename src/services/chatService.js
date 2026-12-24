@@ -1,5 +1,82 @@
 import { supabase } from "../supabaseClient";
+import { neonSql } from "../neonClient";
 import { loadUserInterestProfile, getTopUserInterests } from "../lib/interestRecommender";
+
+export async function loadChatHistoryFromNeon(userId) {
+  if (!neonSql || !userId) return null;
+  try {
+    const rows = await neonSql`
+      SELECT role, content, metadata
+      FROM public.elinity_chat_history
+      WHERE user_id = ${String(userId)}
+      ORDER BY created_at DESC
+      LIMIT 30
+    `;
+    if (!Array.isArray(rows) || rows.length === 0) return [];
+    return rows.reverse().map((r) => ({
+      role: r.role === "user" ? "user" : "assistant",
+      content: r.content,
+      ...(r.metadata && typeof r.metadata === "object" ? r.metadata : {}),
+    }));
+  } catch (err) {
+    console.warn("Neon loadChatHistory warning:", err);
+    return null;
+  }
+}
+
+export async function saveChatMessageToNeon(userId, msg) {
+  if (!neonSql || !userId || !msg?.content) return;
+  try {
+    const metadata = {};
+    if (Array.isArray(msg.recommendations) && msg.recommendations.length > 0) {
+      metadata.recommendations = msg.recommendations;
+    }
+    if (msg.proposedCategory) metadata.proposedCategory = msg.proposedCategory;
+    if (Array.isArray(msg.agentSteps) && msg.agentSteps.length > 0) {
+      metadata.agentSteps = msg.agentSteps;
+    }
+    if (msg.isError) metadata.isError = true;
+
+    await neonSql`
+      INSERT INTO public.elinity_chat_history (user_id, role, content, metadata)
+      VALUES (${String(userId)}, ${msg.role === "user" ? "user" : "assistant"}, ${String(msg.content)}, ${JSON.stringify(metadata)}::jsonb)
+    `;
+  } catch (err) {
+    console.warn("Neon saveChatMessage warning:", err);
+  }
+}
+
+export async function clearChatHistoryInNeon(userId) {
+  if (!neonSql || !userId) return;
+  try {
+    await neonSql`
+      DELETE FROM public.elinity_chat_history
+      WHERE user_id = ${String(userId)}
+    `;
+  } catch (err) {
+    console.warn("Neon clearChatHistory warning:", err);
+  }
+}
+
+export function collectVisibleUiControls() {
+  if (typeof document === "undefined") return [];
+  const els = document.querySelectorAll("button, a, [role='button'], [role='menuitem']");
+  const labels = [];
+  const seen = new Set();
+  for (const el of els) {
+    if (el.closest(".elinity-chat-panel") || el.closest(".elinity-chat-launcher")) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) continue;
+    const txt = (el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!txt || txt.length > 50 || seen.has(txt)) continue;
+    seen.add(txt);
+    labels.push(txt);
+    if (labels.length >= 40) break;
+  }
+  return labels;
+}
 
 async function updateInterestWeightsForSource(userId, topics = [], delta = 3) {
   if (!userId || !Array.isArray(topics) || topics.length === 0) return;
@@ -430,10 +507,18 @@ export async function askElinityChatbot({ messages, userId = null, rssSession = 
     }
   }
 
+  const uiContext =
+    typeof window !== "undefined"
+      ? {
+          path: `${window.location.pathname}${window.location.search}`,
+          visibleControls: collectVisibleUiControls(),
+        }
+      : {};
+
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, userId, rssSession, clientContext }),
+    body: JSON.stringify({ messages, userId, rssSession, clientContext, uiContext }),
   });
 
   const data = await res.json().catch(() => ({}));

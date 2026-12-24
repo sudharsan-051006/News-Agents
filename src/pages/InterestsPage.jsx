@@ -21,7 +21,6 @@ import {
   removeUserInterestTag,
 } from "../lib/interestRecommender";
 import { ElinityNavbar, ElinityBottomDock } from "../components/ElinityNavbar";
-import NewsChatbot from "../components/NewsChatbot";
 import { formatSourceLabel } from "../utils/sourceLabel";
 import "../styles/Dashboard.css";
 import "../styles/DashboardNav.css";
@@ -831,7 +830,6 @@ export default function InterestsPage() {
       </div>
 
       <ElinityBottomDock userId={userId} />
-      <NewsChatbot userId={userId} />
     </div>
   );
 }

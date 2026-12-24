@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { supabase } from "./supabaseClient";
+import NewsChatbot from "./components/NewsChatbot";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -12,6 +15,22 @@ import InterestsPage from "./pages/InterestsPage";
 import NewspaperPage from "./pages/NewspaperPage";
 
 function App() {
+  const [authUserId, setAuthUserId] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (mounted) setAuthUserId(data?.user?.id || null);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) setAuthUserId(session?.user?.id || null);
+    });
+    return () => {
+      mounted = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
   return (
     <BrowserRouter>
       <Routes>
@@ -65,6 +84,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <NewsChatbot userId={authUserId} />
     </BrowserRouter>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Check,
   ExternalLink,
@@ -16,6 +16,9 @@ import {
   askElinityChatbot,
   approveRssSources,
   rejectRssSources,
+  loadChatHistoryFromNeon,
+  saveChatMessageToNeon,
+  clearChatHistoryInNeon,
 } from "../services/chatService";
 import "./NewsChatbot.css";
 
@@ -48,6 +51,7 @@ const loadUserChat = (userId) => {
 const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
 export default function NewsChatbot({ userId = null, pageContext = null }) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -76,8 +80,9 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
   const dragStateRef = useRef(null);
   const resizeStateRef = useRef(null);
 
-  // Isolate chat history strictly per user (switch/reset when userId changes)
+  // Isolate chat history strictly per user & sync with Neon DB
   useEffect(() => {
+    let cancelled = false;
     setMessages(loadUserChat(userId));
     try {
       const raw = localStorage.getItem(getRssSessionKey(userId));
@@ -87,6 +92,17 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
     }
     setInput("");
     setLoading(false);
+
+    if (userId) {
+      loadChatHistoryFromNeon(userId).then((neonMsgs) => {
+        if (!cancelled && Array.isArray(neonMsgs) && neonMsgs.length > 0) {
+          setMessages(neonMsgs);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   useEffect(() => {
@@ -201,6 +217,7 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
 
     const nextMessages = [...messages, { role: "user", content: trimmed }];
     setMessages(nextMessages);
+    if (userId) saveChatMessageToNeon(userId, { role: "user", content: trimmed });
     setInput("");
     setLoading(true);
 
@@ -225,17 +242,54 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
         setRssSession(data.rssSession);
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: data.reply,
-          sources: Array.isArray(data.sources) ? data.sources : [],
-          recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
-          proposedCategory: data.proposedCategory || "",
-          agentSteps: Array.isArray(data.agentSteps) ? data.agentSteps : [],
-        },
-      ]);
+      const assistantMsg = {
+        role: "assistant",
+        content: data.reply,
+        sources: Array.isArray(data.sources) ? data.sources : [],
+        recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
+        proposedCategory: data.proposedCategory || "",
+        agentSteps: Array.isArray(data.agentSteps) ? data.agentSteps : [],
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+      if (userId) saveChatMessageToNeon(userId, assistantMsg);
+
+      // Execute UI navigation / DOM button click actions requested by the user
+      if (Array.isArray(data.clientActions)) {
+        for (const act of data.clientActions) {
+          if (act?.type === "navigate" && act.to) {
+            navigate(act.to);
+          } else if (act?.type === "click_element" && act.label) {
+            const targetLow = String(act.label).trim().toLowerCase();
+            const els = Array.from(
+              document.querySelectorAll("button, a, [role='button'], [role='menuitem']")
+            ).filter((el) => !el.closest(".elinity-chat-panel") && !el.closest(".elinity-chat-launcher"));
+            const getTxt = (el) =>
+              (el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .toLowerCase();
+            const match =
+              els.find((el) => getTxt(el) === targetLow) ||
+              els.find((el) => getTxt(el).includes(targetLow) || (getTxt(el) && targetLow.includes(getTxt(el))));
+            if (match) {
+              match.scrollIntoView({ behavior: "smooth", block: "center" });
+              match.click();
+            }
+          } else if (act?.type === "chat_ui") {
+            if (act.action === "clear") {
+              setMessages(createWelcomeMessage());
+              setRssSession(null);
+              if (userId) clearChatHistoryInNeon(userId);
+              localStorage.removeItem(getChatStorageKey(userId));
+              localStorage.removeItem(getRssSessionKey(userId));
+            } else if (act.action === "expand") {
+              setExpanded(true);
+            } else if (act.action === "close") {
+              setOpen(false);
+            }
+          }
+        }
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -329,6 +383,7 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
               setMessages(fresh);
               setRssSession(null);
               setCardStatus({});
+              if (userId) clearChatHistoryInNeon(userId);
               try {
                 localStorage.removeItem(getChatStorageKey(userId));
                 localStorage.removeItem(getRssSessionKey(userId));

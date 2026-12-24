@@ -42,7 +42,6 @@ import { getTrends } from "../api/trendsApi";
 import CategoriesPanel from "./CategoriesPanel";
 import Footer from "../components/Footer";
 import LoadingScreen from "../components/LoadingScreen";
-import NewsChatbot from "../components/NewsChatbot";
 import NewsBulletinPlayer from "../components/NewsBulletinPlayer";
 import BroadcastCenter from "../components/BroadcastCenter";
 import { ElinityNavbar, ElinityBottomDock } from "../components/ElinityNavbar";
@@ -1971,7 +1970,6 @@ export default function Dashboard() {
           </div>
         </section>
       </div>}
-      <NewsChatbot userId={currentUserId} />
     </div>
   );
 }

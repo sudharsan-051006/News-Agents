@@ -11,7 +11,6 @@ import {
   Newspaper,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
-import NewsChatbot from "../components/NewsChatbot";
 import "../styles/Dashboard.css";
 import "../styles/NewspaperPage.css";
 
@@ -346,8 +345,6 @@ export default function NewspaperPage() {
           </div>
         )}
       </div>
-
-      <NewsChatbot userId={userId} />
     </div>
   );
 }

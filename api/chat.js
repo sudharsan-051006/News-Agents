@@ -4,6 +4,7 @@ import {
   understand_user_intent,
   runRssDiscoveryAgent,
   runCategoryManagementAgent,
+  runUiActionAgent,
 } from "./rssDiscoveryAgent.js";
 
 const DEFAULT_RAGAI_URL = "https://sudharsan051006-movie-sentiment.hf.space";
@@ -113,6 +114,7 @@ export default async function handler(req, res) {
       userId = null,
       rssSession = null,
       clientContext = {},
+      uiContext = {},
     } = req.body || {};
 
     const baseUrl = (process.env.RAGAI_API_URL || DEFAULT_RAGAI_URL).replace(/\/+$/, "");
@@ -163,8 +165,23 @@ export default async function handler(req, res) {
       latestUserMsg,
       cleanMessages,
       rssSession,
-      clientContext?.existingCategories || []
+      clientContext?.existingCategories || [],
+      uiContext
     );
+
+    // 1b. UI Click / Navigation Action path
+    if (intent.mode === "ui_action") {
+      const uiRes = runUiActionAgent({ message: latestUserMsg, intent, uiContext });
+      return res.status(200).json({
+        reply: uiRes.reply,
+        recommendations: [],
+        proposedCategory: "",
+        rssSession,
+        clientActions: uiRes.clientActions || [],
+        agentSteps: uiRes.agentSteps || [],
+        sources: [],
+      });
+    }
 
     // 2. Category Merge / Split / Deduplication path
     if (intent.mode === "manage_categories") {

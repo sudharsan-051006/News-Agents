@@ -80,7 +80,8 @@ export async function understand_user_intent(
   message,
   history = [],
   priorSession = null,
-  existingCategories = []
+  existingCategories = [],
+  uiContext = {}
 ) {
   const hasPriorCandidates =
     priorSession &&
@@ -104,17 +105,24 @@ export async function understand_user_intent(
     "B) Asking to discover/find/get news sources, channels, blogs, or RSS feeds about any topic (e.g. 'latest news about wars', 'news channel that covers viruses', 'financial news', 'biological research', 'Indian startups', 'AI research not AI business') -> mode='rss_discover'",
     "C) Giving feedback on previously recommended RSS sources (e.g. 'add the first and third ones', 'yes add them', 'only international sources', 'research papers not health advisories', 'change category to Bio', 'reject the second one', 'find more') -> mode='rss_feedback'",
     "D) Asking to merge, combine, split, or deduplicate their custom RSS categories (e.g. 'merge Biology and Science into Bio Science', 'merge Ai research and technology category to AI TECH', 'split Technology into AI and Hardware', 'deduplicate my categories') -> mode='manage_categories'. ALWAYS choose mode='manage_categories' when the user asks to merge/split/deduplicate categories, even if an RSS search is active!",
+    "E) Asking to click a button, open/navigate to a page/tab, or trigger a UI control on the website (e.g. 'open broadcast', 'go to manage', 'click Daily Email', 'click Next Page', 'open my interests', 'click Add source', 'open newspaper', 'open legal', 'clear chat') -> mode='ui_action'",
+    `Current page: ${uiContext?.path || "/"}. Visible buttons/links: ${
+      Array.isArray(uiContext?.visibleControls) && uiContext.visibleControls.length > 0
+        ? uiContext.visibleControls.slice(0, 35).join(" | ")
+        : "none"
+    }`,
     `User's existing private categories: ${
       Array.isArray(existingCategories) && existingCategories.length > 0
         ? existingCategories.join(", ")
         : "none"
     }`,
     'Example merge: "Merge Biology Research and Technology into BioTech" -> {"mode":"manage_categories","category_action":"merge","source_categories":["Biology Research","Technology"],"target_categories":["BioTech"]}',
+    'Example UI click: "Click Daily Email" -> {"mode":"ui_action","ui_action_type":"click","ui_target":"Daily Email"}',
     "",
     priorSummary,
     "Return ONLY valid JSON:",
     '{',
-    '  "mode": "website_qa" | "rss_discover" | "rss_feedback" | "manage_categories",',
+    '  "mode": "website_qa" | "rss_discover" | "rss_feedback" | "manage_categories" | "ui_action",',
     '  "primary_topic": "short topic phrase",',
     '  "subtopics": ["sub1", "sub2"],',
     '  "geography": "global | India | Middle East | etc.",',
@@ -126,7 +134,9 @@ export async function understand_user_intent(
     '  "refinement_instruction": "any new constraint from user",',
     '  "category_action": "merge | split | deduplicate | none",',
     '  "source_categories": ["Cat A", "Cat B"],',
-    '  "target_categories": ["Target Cat 1", "Target Cat 2"]',
+    '  "target_categories": ["Target Cat 1", "Target Cat 2"],',
+    '  "ui_action_type": "click | navigate | chat_ui | none",',
+    '  "ui_target": "button label or route"',
     '}',
   ].join("\n");
 
@@ -148,7 +158,7 @@ export async function understand_user_intent(
 
   const parsed = parseJsonSafe(out.content);
   const result =
-    parsed && ["website_qa", "rss_discover", "rss_feedback", "manage_categories"].includes(parsed.mode)
+    parsed && ["website_qa", "rss_discover", "rss_feedback", "manage_categories", "ui_action"].includes(parsed.mode)
       ? parsed
       : {
           mode: "website_qa",
@@ -1031,6 +1041,96 @@ export async function runCategoryManagementAgent({
 
   return {
     reply: `You can merge two categories (e.g. "Merge Biology Research and Science into Bio Science"), split one into two (e.g. "Split Technology into AI and Hardware"), or say "Deduplicate my categories".`,
+    clientActions: [],
+    agentSteps: [],
+  };
+}
+
+// UI Click & Navigation Agent
+export function runUiActionAgent({ message, intent, uiContext = {} }) {
+  const target = String(intent?.ui_target || message || "").trim();
+  const low = `${target} ${message}`.toLowerCase();
+
+  // Chatbot window commands
+  if (/\bclear chat\b/i.test(low)) {
+    return {
+      reply: "Cleared the chat history.",
+      clientActions: [{ type: "chat_ui", action: "clear" }],
+      agentSteps: ["Cleared chat"],
+    };
+  }
+  if (/\b(expand|maximize)\s*(chat|window)?\b/i.test(low)) {
+    return {
+      reply: "Expanded the chat window.",
+      clientActions: [{ type: "chat_ui", action: "expand" }],
+      agentSteps: ["Expanded chat window"],
+    };
+  }
+  if (/\b(close|hide)\s*(chat|window)\b/i.test(low)) {
+    return {
+      reply: "Closing the chat window.",
+      clientActions: [{ type: "chat_ui", action: "close" }],
+      agentSteps: ["Closed chat window"],
+    };
+  }
+
+  // Known route shortcuts when user asks to open a page/tab
+  const routeMap = [
+    { re: /\b(broadcast|live)\b/i, to: "/dashboard?view=broadcast", label: "Broadcast" },
+    { re: /\b(newspaper|broadsheet|3-page)\b/i, to: "/newspaper", label: "Daily 3-Page Newspaper" },
+    { re: /\b(interests?|reading graph|history)\b/i, to: "/interests", label: "Your Interests & History" },
+    { re: /\b(how trending|trending works|pipeline)\b/i, to: "/how-trending-works", label: "How Trending Works" },
+    { re: /\b(legal|terms|privacy|disclaimer)\b/i, to: "/legal", label: "Legal & Terms" },
+    { re: /\bmanage\b/i, to: "/dashboard?view=manage", label: "Manage" },
+    { re: /\bpublic\b/i, to: "/dashboard?view=public", label: "Public" },
+    { re: /\barticles?\b/i, to: "/dashboard?view=articles", label: "Articles" },
+    { re: /\bdashboard|home\b/i, to: "/dashboard", label: "Dashboard" },
+    { re: /\blogin|sign in\b/i, to: "/login", label: "Login" },
+    { re: /\bsignup|sign up\b/i, to: "/signup", label: "Sign Up" },
+  ];
+
+  // Prefer clicking a matching visible button on the current page first!
+  const visible = Array.isArray(uiContext?.visibleControls) ? uiContext.visibleControls : [];
+  const cleanTarget = target
+    .replace(/^(click|press|tap|open|go to|navigate to|toggle|hit)\s+/i, "")
+    .replace(/\b(button|link|tab)\b/gi, "")
+    .trim();
+
+  if (cleanTarget) {
+    const tLow = cleanTarget.toLowerCase();
+    const matchedControl =
+      visible.find((c) => c.toLowerCase() === tLow) ||
+      visible.find((c) => c.toLowerCase().includes(tLow) || tLow.includes(c.toLowerCase()));
+
+    if (matchedControl && intent?.ui_action_type !== "navigate") {
+      return {
+        reply: `Clicked "${matchedControl}".`,
+        clientActions: [{ type: "click_element", label: matchedControl }],
+        agentSteps: [`Clicked "${matchedControl}"`],
+      };
+    }
+  }
+
+  for (const r of routeMap) {
+    if (r.re.test(low)) {
+      return {
+        reply: `Opening ${r.label}...`,
+        clientActions: [{ type: "navigate", to: r.to }],
+        agentSteps: [`Navigated to ${r.label}`],
+      };
+    }
+  }
+
+  if (cleanTarget) {
+    return {
+      reply: `Trying to click "${cleanTarget}" on this page.`,
+      clientActions: [{ type: "click_element", label: cleanTarget }],
+      agentSteps: [`Clicked "${cleanTarget}"`],
+    };
+  }
+
+  return {
+    reply: "Tell me which button or page you want me to click or open (for example: 'Open Broadcast', 'Click Daily Email', or 'Click Next Page').",
     clientActions: [],
     agentSteps: [],
   };
