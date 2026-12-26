@@ -399,6 +399,20 @@
   min-width: 0;
 }
 
+.news-dashboard .category-view {
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 36px 56px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .news-dashboard .category-view {
+    padding: 10px 14px 40px;
+  }
+}
+
 .news-dashboard .section-heading {
   display: flex;
   align-items: flex-end;

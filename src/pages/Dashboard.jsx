@@ -536,7 +536,12 @@ export default function Dashboard() {
   const [journalsError, setJournalsError] = useState("");
   const [investigativeArticles, setInvestigativeArticles] = useState([]);
   const [articlesLoading, setArticlesLoading] = useState(false);
+  const [articlesLoadingMore, setArticlesLoadingMore] = useState(false);
+  const [articlesHasMore, setArticlesHasMore] = useState(true);
   const [articlesError, setArticlesError] = useState("");
+  const articlesSentinelRef = useRef(null);
+  const articlesLoadingMoreRef = useRef(false);
+  const articlesOffsetRef = useRef(0);
   const [selectedStory, setSelectedStory] = useResumeState("story", null);
   const readerRef = useRef(null);
   useResumeElementScroll(readerRef, selectedStory ? `reader:${selectedStory.id}` : null);
@@ -880,46 +885,97 @@ export default function Dashboard() {
     return () => { cancelled = true; };
   }, [categoryView]);
 
-  // Load Investigative Dossier Articles from Neon topic_snapshots when opening Articles Home
+  const fetchInvestigativeBatch = useCallback(async (offset = 0, limit = 12) => {
+    if (neonSql) {
+      return await neonSql`
+        SELECT id, topic_name, pillar, velocity_score, summary, why_trending, image_url, created_at
+        FROM topic_snapshots
+        WHERE summary ILIKE '%Investigative Dossier%'
+           OR summary ILIKE '%Chronological Timeline%'
+        ORDER BY created_at DESC
+        LIMIT ${limit}
+        OFFSET ${offset}
+      `;
+    }
+    const data = await getTrends(offset + limit + 20);
+    const list = Array.isArray(data?.trends) ? data.trends : Array.isArray(data) ? data : [];
+    const filtered = list.filter((t) => {
+      const s = String(t.summary || "");
+      return s.includes("Investigative Dossier") || s.includes("Chronological Timeline");
+    });
+    return filtered.slice(offset, offset + limit);
+  }, []);
+
+  // Load initial 12 Investigative Dossier Articles when opening Articles Home
   useEffect(() => {
     if (categoryView !== "articles") return undefined;
     let cancelled = false;
     (async () => {
       setArticlesLoading(true);
       setArticlesError("");
+      setArticlesHasMore(true);
       try {
-        let rows = [];
-        if (neonSql) {
-          rows = await neonSql`
-            SELECT id, topic_name, pillar, velocity_score, summary, why_trending, image_url, created_at
-            FROM topic_snapshots
-            WHERE summary ILIKE '%Investigative Dossier%'
-               OR summary ILIKE '%Chronological Timeline%'
-            ORDER BY created_at DESC
-            LIMIT 40
-          `;
+        const rows = (await fetchInvestigativeBatch(0, 12)) || [];
+        if (!cancelled) {
+          setInvestigativeArticles(rows);
+          articlesOffsetRef.current = rows.length;
+          setArticlesHasMore(rows.length === 12);
         }
-        if (!rows || rows.length === 0) {
-          const data = await getTrends(100);
-          const list = Array.isArray(data?.trends) ? data.trends : Array.isArray(data) ? data : [];
-          rows = list.filter((t) => {
-            const s = String(t.summary || "");
-            return s.includes("Investigative Dossier") || s.includes("Chronological Timeline");
-          });
-        }
-        if (!cancelled) setInvestigativeArticles(rows || []);
       } catch (err) {
         if (!cancelled) {
           console.error("Failed to load investigative articles:", err);
           setArticlesError("Could not load investigative articles right now.");
           setInvestigativeArticles([]);
+          setArticlesHasMore(false);
         }
       } finally {
         if (!cancelled) setArticlesLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [categoryView]);
+  }, [categoryView, fetchInvestigativeBatch]);
+
+  // Infinite scroll: load 12 more articles when scrolling near bottom
+  useEffect(() => {
+    if (categoryView !== "articles" || !articlesHasMore || articlesLoading) {
+      return undefined;
+    }
+    const el = articlesSentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+
+    let cancelled = false;
+    const observer = new IntersectionObserver(
+      async (entries) => {
+        if (!entries[0]?.isIntersecting || cancelled || articlesLoadingMoreRef.current) return;
+        articlesLoadingMoreRef.current = true;
+        setArticlesLoadingMore(true);
+        try {
+          const nextRows = (await fetchInvestigativeBatch(articlesOffsetRef.current, 12)) || [];
+          if (!cancelled) {
+            setInvestigativeArticles((prev) => {
+              const seen = new Set(prev.map((p) => p.id));
+              const merged = [...prev, ...nextRows.filter((r) => !seen.has(r.id))];
+              articlesOffsetRef.current = merged.length;
+              return merged;
+            });
+            setArticlesHasMore(nextRows.length === 12);
+          }
+        } catch (err) {
+          console.warn("Failed to load more investigative articles:", err);
+        } finally {
+          articlesLoadingMoreRef.current = false;
+          if (!cancelled) setArticlesLoadingMore(false);
+        }
+      },
+      { rootMargin: "300px" }
+    );
+    observer.observe(el);
+    return () => {
+      cancelled = true;
+      articlesLoadingMoreRef.current = false;
+      observer.disconnect();
+    };
+  }, [categoryView, articlesHasMore, articlesLoading, fetchInvestigativeBatch]);
 
   // 5-second read dwell tracker + 30-second deep-read upgrade for LSTUR/NRMS/PP-Rec
   useEffect(() => {
@@ -1587,6 +1643,7 @@ export default function Dashboard() {
                 </div>
               )}
               {!articlesLoading && !articlesError && investigativeArticles.length > 0 && (
+                <>
                 <div className="story-grid">
                   {investigativeArticles.map((art) => {
                     const fallbackImage = PILLAR_DEFAULT_IMAGES[art.pillar] || PILLAR_DEFAULT_IMAGES["General News"];
@@ -1641,6 +1698,10 @@ export default function Dashboard() {
                     );
                   })}
                 </div>
+                <div ref={articlesSentinelRef} style={{ height: 28, marginTop: 14, textAlign: "center", fontSize: 12, color: "var(--muted)" }}>
+                  {articlesLoadingMore ? "Loading 12 more articles..." : ""}
+                </div>
+                </>
               )}
             </div>
           </section>
