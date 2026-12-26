@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "../supabaseClient";
 import {
   Check,
   ExternalLink,
@@ -253,13 +254,18 @@ export default function NewsChatbot({ userId = null, pageContext = null }) {
       setMessages((prev) => [...prev, assistantMsg]);
       if (userId) saveChatMessageToNeon(userId, assistantMsg);
 
-      // Execute UI navigation / DOM button click actions requested by the user
+      // Execute UI navigation / DOM button click / logout actions requested by the user
       if (Array.isArray(data.clientActions)) {
         for (const act of data.clientActions) {
-          if (act?.type === "navigate" && act.to) {
+          if (act?.type === "logout") {
+            await supabase.auth.signOut();
+            window.location.assign("/");
+            return;
+          } else if (act?.type === "navigate" && act.to) {
             navigate(act.to);
           } else if (act?.type === "click_element" && act.label) {
             const targetLow = String(act.label).trim().toLowerCase();
+            if (/\b(log\s*in|sign\s*in|sign\s*up|password)\b/i.test(targetLow)) continue;
             const els = Array.from(
               document.querySelectorAll("button, a, [role='button'], [role='menuitem']")
             ).filter((el) => !el.closest(".elinity-chat-panel") && !el.closest(".elinity-chat-launcher"));

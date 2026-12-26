@@ -552,9 +552,13 @@ export default function Dashboard() {
   useEffect(() => {
     const viewParam = searchParams.get("view");
     const videoParam = searchParams.get("video");
-    if (viewParam === "broadcast" || videoParam) {
-      if (videoParam) setSelectedBroadcastId(videoParam);
+    const validViews = new Set(["feed", "broadcast", "articles", "public", "manage", "saved", "journals"]);
+    if (videoParam) {
+      setSelectedBroadcastId(videoParam);
       setCategoryView("broadcast");
+      setSearchParams({}, { replace: true });
+    } else if (viewParam && validViews.has(viewParam)) {
+      setCategoryView(viewParam);
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setCategoryView, setSearchParams]);

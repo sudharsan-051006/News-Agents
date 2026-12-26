@@ -1051,6 +1051,25 @@ export function runUiActionAgent({ message, intent, uiContext = {} }) {
   const target = String(intent?.ui_target || message || "").trim();
   const low = `${target} ${message}`.toLowerCase();
 
+  // Security guard: never automate login, signup, or password actions
+  if (/\b(log\s*in|sign\s*in|sign\s*up|register|password|passcode|otp|credential)\b/i.test(low)) {
+    return {
+      reply:
+        "For your security, I cannot perform login, sign-up, or password actions. Please use the Sign in or Account menu directly.",
+      clientActions: [],
+      agentSteps: [],
+    };
+  }
+
+  // Logout / Sign out
+  if (/\b(log\s*out|sign\s*out)\b/i.test(low)) {
+    return {
+      reply: "Signing you out now...",
+      clientActions: [{ type: "logout" }],
+      agentSteps: ["Signed out"],
+    };
+  }
+
   // Chatbot window commands
   if (/\bclear chat\b/i.test(low)) {
     return {
@@ -1077,6 +1096,8 @@ export function runUiActionAgent({ message, intent, uiContext = {} }) {
   // Known route shortcuts when user asks to open a page/tab
   const routeMap = [
     { re: /\b(broadcast|live)\b/i, to: "/dashboard?view=broadcast", label: "Broadcast" },
+    { re: /\b(saved(\s+newsletters|\s+articles|\s+stories)?|bookmarks?)\b/i, to: "/dashboard?view=saved", label: "Saved Newsletters" },
+    { re: /\bjournals?\b/i, to: "/dashboard?view=journals", label: "Journals" },
     { re: /\b(newspaper|broadsheet|3-page)\b/i, to: "/newspaper", label: "Daily 3-Page Newspaper" },
     { re: /\b(interests?|reading graph|history)\b/i, to: "/interests", label: "Your Interests & History" },
     { re: /\b(how trending|trending works|pipeline)\b/i, to: "/how-trending-works", label: "How Trending Works" },
@@ -1084,9 +1105,7 @@ export function runUiActionAgent({ message, intent, uiContext = {} }) {
     { re: /\bmanage\b/i, to: "/dashboard?view=manage", label: "Manage" },
     { re: /\bpublic\b/i, to: "/dashboard?view=public", label: "Public" },
     { re: /\barticles?\b/i, to: "/dashboard?view=articles", label: "Articles" },
-    { re: /\bdashboard|home\b/i, to: "/dashboard", label: "Dashboard" },
-    { re: /\blogin|sign in\b/i, to: "/login", label: "Login" },
-    { re: /\bsignup|sign up\b/i, to: "/signup", label: "Sign Up" },
+    { re: /\bdashboard|home\b/i, to: "/dashboard?view=feed", label: "Dashboard" },
   ];
 
   // Prefer clicking a matching visible button on the current page first!
